@@ -1,0 +1,88 @@
+import { type ClassValue, clsx } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+import { format, parseISO, isValid } from 'date-fns';
+import { id } from 'date-fns/locale';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function formatCurrencyCompact(amount: number): string {
+  if (amount >= 1_000_000_000) {
+    return `Rp${(amount / 1_000_000_000).toFixed(1)}M`;
+  }
+  if (amount >= 1_000_000) {
+    return `Rp${(amount / 1_000_000).toFixed(1)}Jt`;
+  }
+  if (amount >= 1_000) {
+    return `Rp${(amount / 1_000).toFixed(0)}rb`;
+  }
+  return formatCurrency(amount);
+}
+
+export function formatDate(dateStr: string): string {
+  try {
+    const d = parseISO(dateStr);
+    if (!isValid(d)) return dateStr;
+    return format(d, 'd MMM yyyy', { locale: id });
+  } catch {
+    return dateStr;
+  }
+}
+
+export function formatDateShort(dateStr: string): string {
+  try {
+    const d = parseISO(dateStr);
+    if (!isValid(d)) return dateStr;
+    return format(d, 'dd/MM/yyyy');
+  } catch {
+    return dateStr;
+  }
+}
+
+export function formatMonthYear(dateStr: string): string {
+  try {
+    const d = parseISO(dateStr);
+    if (!isValid(d)) return dateStr;
+    return format(d, 'MMM yyyy', { locale: id });
+  } catch {
+    return dateStr;
+  }
+}
+
+export function generateId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function generateMemberNumber(existingCount: number): string {
+  const num = String(existingCount + 1).padStart(4, '0');
+  return `KOP-${num}`;
+}
+
+export function todayISO(): string {
+  return new Date().toISOString().split('T')[0];
+}
+
+export function nowISO(): string {
+  return new Date().toISOString();
+}
+
+export function parseAmount(value: string): number {
+  const clean = value.replace(/[^\d]/g, '');
+  return parseInt(clean, 10) || 0;
+}
+
+export function formatAmountInput(value: string): string {
+  const num = value.replace(/[^\d]/g, '');
+  if (!num) return '';
+  return new Intl.NumberFormat('id-ID').format(parseInt(num, 10));
+}

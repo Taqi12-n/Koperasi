@@ -1,0 +1,158 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import AppShell from '@/components/layout/AppShell';
+import { fetchLedger } from '@/lib/api/ledger';
+import { fetchMembers } from '@/lib/api/members';
+import { formatCurrency, formatDate } from '@/lib/utils';
+import { TRANSACTION_TYPE_LABELS, TransactionType } from '@/lib/types';
+import { BookOpen, Search, Printer, RefreshCw } from 'lucide-react';
+
+export default function LedgerPage() {
+  const [search, setSearch] = useState('');
+  const [memberFilter, setMemberFilter] = useState('all');
+
+  const { data: ledgerRes, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['ledger', search, memberFilter],
+    queryFn: () => fetchLedger({ search, member_id: memberFilter }),
+  });
+
+  const { data: members = [] } = useQuery({
+    queryKey: ['members'],
+    queryFn: () => fetchMembers(),
+  });
+
+  const entries = ledgerRes?.data || [];
+  const meta = ledgerRes?.meta;
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <AppShell>
+      <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
+        {/* Header */}
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Buku Kas</h1>
+            <div className="page-subtitle">Dibuat otomatis dari seluruh transaksi • Hanya baca</div>
+          </div>
+          <button onClick={handlePrint} className="btn btn-secondary">
+            <Printer size={14} />
+            Cetak
+          </button>
+        </div>
+
+        {/* Filters */}
+        <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
+          <div style={{ position: 'relative', flex: 1, maxWidth: 300 }}>
+            <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
+            <input className="input" style={{ paddingLeft: 32 }} placeholder="Cari anggota atau keterangan..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <select className="input select" style={{ width: 200 }} value={memberFilter} onChange={(e) => setMemberFilter(e.target.value)}>
+            <option value="all">Semua Anggota</option>
+            <option value="cash">Koperasi (Kas)</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Summary row */}
+        {meta && (
+          <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+            <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Total Kredit</span>
+              <span style={{ fontWeight: 700, color: 'var(--color-secondary)', fontSize: 14 }}>
+                {formatCurrency(meta.total_credit)}
+              </span>
+            </div>
+            <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Total Debit</span>
+              <span style={{ fontWeight: 700, color: 'var(--color-danger)', fontSize: 14 }}>
+                {formatCurrency(meta.total_debit)}
+              </span>
+            </div>
+            <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Saldo Akhir</span>
+              <span style={{ fontWeight: 700, color: 'var(--color-primary)', fontSize: 14 }}>
+                {formatCurrency(meta.final_balance)}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Ledger Table */}
+        <div className="card" style={{ overflow: 'hidden' }}>
+          {isLoading ? (
+            <div style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)' }}>
+              Memuat buku kas...
+            </div>
+          ) : isError ? (
+            <div className="empty-state">
+              <div style={{ color: 'var(--color-danger)', fontWeight: 600, marginBottom: 8 }}>Gagal memuat buku kas</div>
+              <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 16 }}>{(error as Error)?.message}</div>
+              <button onClick={() => refetch()} className="btn btn-secondary btn-sm" style={{ margin: '0 auto' }}>
+                <RefreshCw size={14} /> Coba Lagi
+              </button>
+            </div>
+          ) : entries.length === 0 ? (
+            <div className="empty-state">
+              <BookOpen size={40} style={{ margin: '0 auto 12px', color: 'var(--color-text-muted)', display: 'block' }} />
+              <div className="empty-state-title">Buku kas kosong</div>
+              <div className="empty-state-desc">Tambahkan transaksi untuk mulai membuat buku kas</div>
+            </div>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Anggota</th>
+                  <th>Keterangan</th>
+                  <th className="numeric" style={{ color: 'var(--color-secondary)' }}>Kredit (+)</th>
+                  <th className="numeric" style={{ color: 'var(--color-danger)' }}>Debit (-)</th>
+                  <th className="numeric">Saldo Kas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry: any) => {
+                  const type = entry.transaction_type || entry.type;
+                  const memberName = entry.member_name || entry.memberName;
+                  return (
+                    <tr key={entry.id}>
+                      <td style={{ color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{formatDate(entry.date)}</td>
+                      <td style={{ fontWeight: 500 }}>{memberName}</td>
+                      <td style={{ color: 'var(--color-text-secondary)', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {entry.description}
+                          <span className="badge badge-gray" style={{ fontSize: 10.5 }}>
+                            {TRANSACTION_TYPE_LABELS[type as TransactionType] || type}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="numeric" style={{ fontWeight: 600, color: entry.credit > 0 ? 'var(--color-secondary)' : 'var(--color-text-muted)' }}>
+                        {entry.credit > 0 ? formatCurrency(entry.credit) : '—'}
+                      </td>
+                      <td className="numeric" style={{ fontWeight: 600, color: entry.debit > 0 ? 'var(--color-danger)' : 'var(--color-text-muted)' }}>
+                        {entry.debit > 0 ? formatCurrency(entry.debit) : '—'}
+                      </td>
+                      <td className="numeric" style={{ fontWeight: 700, color: 'var(--color-text)', fontVariantNumeric: 'tabular-nums' }}>
+                        {formatCurrency(entry.balance)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div style={{ marginTop: 10, fontSize: 12, color: 'var(--color-text-muted)', textAlign: 'center' }}>
+          {meta?.total_entries ?? entries.length} entri buku kas
+        </div>
+      </div>
+    </AppShell>
+  );
+}
