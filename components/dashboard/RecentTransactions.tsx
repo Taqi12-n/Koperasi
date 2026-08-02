@@ -5,6 +5,8 @@ import { ArrowRight } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { TRANSACTION_TYPE_LABELS, TRANSACTION_CATEGORIES, TransactionType, Transaction } from '@/lib/types';
 
+const EMPTY_TRANSACTIONS: Transaction[] = [];
+
 function txColor(type: TransactionType): string {
   if (TRANSACTION_CATEGORIES.savings.includes(type)) return 'var(--color-secondary)';
   if (type === 'loan_disbursement') return 'var(--color-warning)';
@@ -18,7 +20,7 @@ function txSign(type: TransactionType): string {
   return '+';
 }
 
-export default function RecentTransactions({ transactions = [] }: { transactions?: Transaction[] }) {
+export default function RecentTransactions({ transactions = EMPTY_TRANSACTIONS }: { transactions?: Transaction[] }) {
   if (!transactions.length) {
     return (
       <div className="card" style={{ padding: 24 }}>
@@ -60,7 +62,7 @@ export default function RecentTransactions({ transactions = [] }: { transactions
           </tr>
         </thead>
         <tbody>
-          {transactions.map((tx: any) => {
+          {transactions.map((tx) => {
             const type = tx.transaction_type || tx.type;
             const memberName = tx.member_name || tx.memberName;
             const color = txColor(type);

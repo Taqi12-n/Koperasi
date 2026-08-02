@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import {
   AreaChart,
   Area,
@@ -15,7 +16,15 @@ import {
 import { formatCurrencyCompact } from '@/lib/utils';
 import { MonthlyData } from '@/lib/types';
 
-function CustomTooltip({ active, payload, label }: any) {
+const EMPTY_MONTHLY_DATA: MonthlyData[] = [];
+
+interface TooltipPayload {
+  name: string;
+  color: string;
+  value: number;
+}
+
+function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: TooltipPayload[]; label?: string }) {
   if (!active || !payload?.length) return null;
   return (
     <div
@@ -29,7 +38,7 @@ function CustomTooltip({ active, payload, label }: any) {
       }}
     >
       <div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>{label}</div>
-      {payload.map((p: any) => (
+      {payload.map((p) => (
         <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color, display: 'inline-block' }} />
           <span style={{ color: 'var(--color-text-secondary)' }}>{p.name}:</span>
@@ -40,12 +49,12 @@ function CustomTooltip({ active, payload, label }: any) {
   );
 }
 
-export function CashFlowChart({ data = [] }: { data?: MonthlyData[] }) {
-  const chartData = data.map((d: any) => ({
+export function CashFlowChart({ data = EMPTY_MONTHLY_DATA }: { data?: MonthlyData[] }) {
+  const chartData = useMemo(() => data.map((d) => ({
     month: d.month,
     'Kas Masuk': (d.savings || 0) + (d.installments || 0) + (d.cashIn || d.cash_in || 0),
     'Kas Keluar': (d.loans || 0) + (d.cashOut || d.cash_out || 0),
-  }));
+  })), [data]);
 
   return (
     <div className="card" style={{ padding: '20px', height: 280 }}>
@@ -77,13 +86,13 @@ export function CashFlowChart({ data = [] }: { data?: MonthlyData[] }) {
   );
 }
 
-export function SavingsLoansChart({ data = [] }: { data?: MonthlyData[] }) {
-  const chartData = data.map((d: any) => ({
+export function SavingsLoansChart({ data = EMPTY_MONTHLY_DATA }: { data?: MonthlyData[] }) {
+  const chartData = useMemo(() => data.map((d) => ({
     month: d.month,
     Simpanan: d.savings || 0,
     Pinjaman: d.loans || 0,
     Angsuran: d.installments || 0,
-  }));
+  })), [data]);
 
   return (
     <div className="card" style={{ padding: '20px', height: 280 }}>

@@ -1,12 +1,19 @@
 export type MemberStatus = 'active' | 'inactive';
 
+/**
+ * Active transaction types available in UI.
+ * Legacy types (savings_deposit, cash_in, cash_out) are kept for backward-compat
+ * with historical data but hidden from forms/filters.
+ */
 export type TransactionType =
+  | 'mandatory_savings'    // Simpanan Wajib
+  | 'principal_savings'    // Simpanan Pokok
+  | 'voluntary_savings'    // Simpanan Sukarela
+  | 'loan_disbursement'    // Pencairan Pinjaman
+  | 'loan_installment'     // Angsuran Pinjaman
+  | 'infaq'                // Infaq
+  // Legacy — only for reading old data, not shown in forms
   | 'savings_deposit'
-  | 'mandatory_savings'
-  | 'principal_savings'
-  | 'voluntary_savings'
-  | 'loan_disbursement'
-  | 'loan_installment'
   | 'cash_in'
   | 'cash_out';
 
@@ -107,19 +114,33 @@ export interface MonthlyData {
 }
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
-  savings_deposit: 'Setoran Simpanan',
   mandatory_savings: 'Simpanan Wajib',
   principal_savings: 'Simpanan Pokok',
   voluntary_savings: 'Simpanan Sukarela',
   loan_disbursement: 'Pencairan Pinjaman',
   loan_installment: 'Angsuran Pinjaman',
+  infaq: 'Infaq',
+  // Legacy labels (for displaying historical data)
+  savings_deposit: 'Setoran Simpanan',
   cash_in: 'Kas Masuk',
   cash_out: 'Kas Keluar',
 };
 
+/** Transaction types shown in the Add Transaction form */
+export const ACTIVE_TRANSACTION_TYPES: TransactionType[] = [
+  'mandatory_savings',
+  'principal_savings',
+  'voluntary_savings',
+  'loan_disbursement',
+  'loan_installment',
+  'infaq',
+];
+
 export const TRANSACTION_CATEGORIES = {
-  savings: ['savings_deposit', 'mandatory_savings', 'principal_savings', 'voluntary_savings'] as TransactionType[],
+  savings: ['mandatory_savings', 'principal_savings', 'voluntary_savings'] as TransactionType[],
   loans: ['loan_disbursement'] as TransactionType[],
   installments: ['loan_installment'] as TransactionType[],
-  cash: ['cash_in', 'cash_out'] as TransactionType[],
+  infaq: ['infaq'] as TransactionType[],
+  // Legacy
+  legacy: ['savings_deposit', 'cash_in', 'cash_out'] as TransactionType[],
 };

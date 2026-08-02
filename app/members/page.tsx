@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useReactTable,
   getCoreRowModel,
@@ -13,21 +13,51 @@ import {
 } from '@tanstack/react-table';
 import AppShell from '@/components/layout/AppShell';
 import AddMemberDialog from '@/components/members/AddMemberDialog';
-import { fetchMembers } from '@/lib/api/members';
+import { deleteMember, fetchMembers } from '@/lib/api/members';
+import { Member } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { Plus, Search, Users, ChevronRight, RefreshCw } from 'lucide-react';
+import { Plus, Search, Users, ChevronRight, RefreshCw, Trash2 } from 'lucide-react';
+import { toast } from '@/components/ui/ToastProvider';
 
-const columnHelper = createColumnHelper<any>();
+type MemberRow = Member & {
+  totalSavings?: number;
+  totalLoans?: number;
+  totalInstallments?: number;
+  remainingLoan?: number;
+};
+
+const EMPTY_MEMBERS: Awaited<ReturnType<typeof fetchMembers>> = [];
+const columnHelper = createColumnHelper<MemberRow>();
 
 export default function MembersPage() {
+  const queryClient = useQueryClient();
   const [addOpen, setAddOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [confirmDelete, setConfirmDelete] = useState<string | number | null>(null);
 
-  const { data: members = [], isLoading, isError, error, refetch } = useQuery({
+  const { data: members = EMPTY_MEMBERS, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['members', search, statusFilter],
     queryFn: () => fetchMembers({ search, status: statusFilter }),
   });
+
+  const deleteMut = useMutation({
+    mutationFn: deleteMember,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['members'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      toast('Anggota berhasil dihapus', 'success');
+      setConfirmDelete(null);
+    },
+    onError: (err: Error) => {
+      toast(err.message || 'Gagal menghapus anggota', 'error');
+    },
+  });
+  const deleteMemberMutate = deleteMut.mutate;
+  const isDeletingMember = deleteMut.isPending;
 
   const columns = useMemo(
     () => [
@@ -35,7 +65,7 @@ export default function MembersPage() {
         header: 'No. Anggota',
         cell: (info) => (
           <span style={{ fontFamily: 'monospace', fontSize: 12.5, color: 'var(--color-text-secondary)' }}>
-            {info.getValue() || (info.row.original as any).memberNumber}
+            {info.getValue() || info.row.original.memberNumber}
           </span>
         ),
       }),
@@ -108,14 +138,51 @@ export default function MembersPage() {
       columnHelper.display({
         id: 'actions',
         header: () => null,
-        cell: (info) => (
-          <Link href={`/members/${info.row.original.id}`} className="btn btn-ghost btn-sm" style={{ padding: '4px 8px' }}>
-            <ChevronRight size={14} />
-          </Link>
-        ),
+        cell: (info) => {
+          const member = info.row.original;
+
+          if (confirmDelete === member.id) {
+            return (
+              <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                <button
+                  onClick={() => deleteMemberMutate(member.id)}
+                  disabled={isDeletingMember}
+                  className="btn btn-danger btn-sm"
+                  style={{ padding: '3px 8px', fontSize: 11 }}
+                >
+                  Ya
+                </button>
+                <button
+                  onClick={() => setConfirmDelete(null)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ padding: '3px 8px', fontSize: 11 }}
+                >
+                  Batal
+                </button>
+              </div>
+            );
+          }
+
+          return (
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setConfirmDelete(member.id)}
+                className="btn btn-ghost btn-sm"
+                style={{ padding: '4px 6px', color: 'var(--color-text-muted)' }}
+                title="Hapus anggota"
+                aria-label={`Hapus anggota ${member.name}`}
+              >
+                <Trash2 size={13} />
+              </button>
+              <Link href={`/members/${member.id}`} className="btn btn-ghost btn-sm" style={{ padding: '4px 8px' }}>
+                <ChevronRight size={14} />
+              </Link>
+            </div>
+          );
+        },
       }),
     ],
-    []
+    [confirmDelete, deleteMemberMutate, isDeletingMember]
   );
 
   const table = useReactTable({
@@ -133,7 +200,7 @@ export default function MembersPage() {
 
   return (
     <AppShell>
-      <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
+      <div style={{ padding: 'clamp(16px, 4vw, 32px) clamp(16px, 4vw, 32px)', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
         {/* Header */}
         <div className="page-header">
           <div>
@@ -219,32 +286,79 @@ export default function MembersPage() {
               </div>
             </div>
           ) : (
-            <table className="data-table">
-              <thead>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <th key={header.id}>
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </th>
-                    ))}
-                  </tr>
-                ))}
-              </thead>
-              <tbody>
-                {table.getRowModel().rows.map((row) => (
-                  <tr key={row.id}>
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <>
+              {/* Desktop table */}
+              <table className="data-table desktop-table">
+                <thead>
+                  {table.getHeaderGroups().map((headerGroup) => (
+                    <tr key={headerGroup.id}>
+                      {headerGroup.headers.map((header) => (
+                        <th key={header.id}>
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(header.column.columnDef.header, header.getContext())}
+                        </th>
+                      ))}
+                    </tr>
+                  ))}
+                </thead>
+                <tbody>
+                  {table.getRowModel().rows.map((row) => (
+                    <tr key={row.id}>
+                      {row.getVisibleCells().map((cell) => (
+                        <td key={cell.id}>
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {/* Mobile card list */}
+              <div className="mobile-card-list" style={{ padding: '12px 16px' }}>
+                {table.getRowModel().rows.map((row) => {
+                  const m = row.original;
+                  return (
+                    <Link key={m.id} href={`/members/${m.id}`} style={{ textDecoration: 'none' }}>
+                      <div className="mobile-card-item" style={{ cursor: 'pointer' }}>
+                        <div className="mobile-card-row">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div style={{
+                              width: 36, height: 36, borderRadius: '50%',
+                              background: 'var(--color-primary-light)',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              fontWeight: 700, fontSize: 14, color: 'var(--color-primary)', flexShrink: 0,
+                            }}>
+                              {m.name.charAt(0)}
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: 13.5 }}>{m.name}</div>
+                              <div style={{ fontSize: 11.5, color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
+                                {m.member_number || (m as any).memberNumber}
+                              </div>
+                            </div>
+                          </div>
+                          <span className={`badge ${m.status === 'active' ? 'badge-green' : 'badge-gray'}`}>
+                            {m.status === 'active' ? 'Aktif' : 'Tidak Aktif'}
+                          </span>
+                        </div>
+                        {m.phone && (
+                          <div className="mobile-card-row" style={{ marginTop: 6 }}>
+                            <span className="mobile-card-label">Telepon</span>
+                            <span className="mobile-card-value">{m.phone}</span>
+                          </div>
+                        )}
+                        <div className="mobile-card-row">
+                          <span className="mobile-card-label">Bergabung</span>
+                          <span className="mobile-card-value">{formatDate(m.join_date || (m as any).joinDate)}</span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </>
           )}
         </div>
 

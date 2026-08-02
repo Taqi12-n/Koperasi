@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { X, Calendar, User, Tag, DollarSign, FileText } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchMembers } from '@/lib/api/members';
@@ -16,36 +16,46 @@ interface AddTransactionDialogProps {
 }
 
 const TX_TYPES: { value: TransactionType; label: string; group: string }[] = [
-  { value: 'savings_deposit', label: 'Setoran Simpanan', group: 'Simpanan' },
-  { value: 'mandatory_savings', label: 'Simpanan Wajib', group: 'Simpanan' },
-  { value: 'principal_savings', label: 'Simpanan Pokok', group: 'Simpanan' },
-  { value: 'voluntary_savings', label: 'Simpanan Sukarela', group: 'Simpanan' },
-  { value: 'loan_disbursement', label: 'Pencairan Pinjaman', group: 'Pinjaman' },
-  { value: 'loan_installment', label: 'Angsuran Pinjaman', group: 'Pinjaman' },
-  { value: 'cash_in', label: 'Kas Masuk', group: 'Kas' },
-  { value: 'cash_out', label: 'Kas Keluar', group: 'Kas' },
+  { value: 'mandatory_savings',  label: 'Simpanan Wajib',     group: 'Simpanan' },
+  { value: 'principal_savings',  label: 'Simpanan Pokok',     group: 'Simpanan' },
+  { value: 'voluntary_savings',  label: 'Simpanan Sukarela',  group: 'Simpanan' },
+  { value: 'loan_disbursement',  label: 'Pencairan Pinjaman', group: 'Pinjaman' },
+  { value: 'loan_installment',   label: 'Angsuran Pinjaman',  group: 'Pinjaman' },
+  { value: 'infaq',              label: 'Infaq',              group: 'Infaq'    },
 ];
 
-const CASH_TYPES: TransactionType[] = ['cash_in', 'cash_out'];
+/** Types that don't require selecting a member */
+const NO_MEMBER_TYPES: TransactionType[] = ['infaq'];
+const EMPTY_MEMBERS: Awaited<ReturnType<typeof fetchMembers>> = [];
 
-export default function AddTransactionDialog({ open, onClose, defaultMemberId }: AddTransactionDialogProps) {
-  const queryClient = useQueryClient();
-
-  const { data: members = [] } = useQuery({
-    queryKey: ['members'],
-    queryFn: () => fetchMembers(),
-  });
-
-  const activeMembers = members.filter((m) => m.status === 'active');
-
-  const [form, setForm] = useState({
+function initialForm(defaultMemberId?: string) {
+  return {
     date: todayISO(),
     memberId: defaultMemberId || '',
     type: 'mandatory_savings' as TransactionType,
     amount: '',
     description: '',
+  };
+}
+
+export default function AddTransactionDialog({ open, onClose, defaultMemberId }: AddTransactionDialogProps) {
+  const queryClient = useQueryClient();
+
+  const { data: members = EMPTY_MEMBERS } = useQuery({
+    queryKey: ['members'],
+    queryFn: () => fetchMembers(),
   });
+
+  const activeMembers = useMemo(() => members.filter((m) => m.status === 'active'), [members]);
+
+  const [form, setForm] = useState(() => initialForm(defaultMemberId));
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const closeDialog = () => {
+    setForm(initialForm(defaultMemberId));
+    setErrors({});
+    onClose();
+  };
 
   const mutation = useMutation({
     mutationFn: createTransaction,
@@ -57,34 +67,21 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
       queryClient.invalidateQueries({ queryKey: ['ledger'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
       toast(`Transaksi berhasil ditambahkan — ${TRANSACTION_TYPE_LABELS[form.type]}`, 'success');
-      onClose();
+      closeDialog();
     },
     onError: (err: Error) => {
       toast(err.message || 'Gagal menyimpan transaksi', 'error');
     },
   });
 
-  useEffect(() => {
-    if (open) {
-      setForm({
-        date: todayISO(),
-        memberId: defaultMemberId || '',
-        type: 'mandatory_savings',
-        amount: '',
-        description: '',
-      });
-      setErrors({});
-    }
-  }, [open, defaultMemberId]);
-
   if (!open) return null;
 
-  const isCashType = CASH_TYPES.includes(form.type);
+  const isNoMemberType = NO_MEMBER_TYPES.includes(form.type);
 
   const validate = () => {
     const errs: Record<string, string> = {};
     if (!form.date) errs.date = 'Tanggal wajib diisi';
-    if (!isCashType && !form.memberId) errs.memberId = 'Pilih anggota';
+    if (!isNoMemberType && !form.memberId) errs.memberId = 'Pilih anggota';
     if (!form.type) errs.type = 'Pilih jenis transaksi';
     if (!form.amount || parseAmount(form.amount) <= 0) errs.amount = 'Jumlah harus lebih dari 0';
     return errs;
@@ -97,7 +94,7 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
 
     mutation.mutate({
       date: form.date,
-      member_id: isCashType ? null : form.memberId,
+      member_id: isNoMemberType ? null : form.memberId,
       transaction_type: form.type,
       amount: parseAmount(form.amount),
       description: form.description.trim(),
@@ -105,7 +102,7 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
   };
 
   return (
-    <div className="dialog-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="dialog-overlay" onClick={(e) => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div className="dialog-content">
         {/* Header */}
         <div
@@ -123,7 +120,7 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
               Semua data akan diperbarui otomatis
             </div>
           </div>
-          <button onClick={onClose} className="btn btn-ghost btn-sm" style={{ padding: 6 }}>
+          <button onClick={closeDialog} className="btn btn-ghost btn-sm" style={{ padding: 6 }}>
             <X size={16} />
           </button>
         </div>
@@ -155,9 +152,9 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
               <select
                 className={`input select ${errors.type ? 'input-error' : ''}`}
                 value={form.type}
-                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as TransactionType, memberId: CASH_TYPES.includes(e.target.value as TransactionType) ? '' : f.memberId }))}
+                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as TransactionType, memberId: NO_MEMBER_TYPES.includes(e.target.value as TransactionType) ? '' : f.memberId }))}
               >
-                {['Simpanan', 'Pinjaman', 'Kas'].map((group) => (
+                {['Simpanan', 'Pinjaman', 'Infaq'].map((group) => (
                   <optgroup key={group} label={group}>
                     {TX_TYPES.filter((t) => t.group === group).map((t) => (
                       <option key={t.value} value={t.value}>{t.label}</option>
@@ -169,8 +166,8 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
             </div>
           </div>
 
-          {/* Member (hidden for cash types) */}
-          {!isCashType && (
+          {/* Member (hidden for infaq) */}
+          {!isNoMemberType && (
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 500, marginBottom: 6, color: 'var(--color-text)' }}>
                 <User size={12} />
@@ -184,7 +181,7 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
                 <option value="">— Pilih anggota —</option>
                 {activeMembers.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.memberNumber || (m as any).member_number} — {m.name}
+                    {m.memberNumber || m.member_number} — {m.name}
                   </option>
                 ))}
               </select>
@@ -234,7 +231,7 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button type="button" onClick={onClose} className="btn btn-secondary">
+            <button type="button" onClick={closeDialog} className="btn btn-secondary">
               Batal
             </button>
             <button type="submit" className="btn btn-primary" disabled={mutation.isPending}>

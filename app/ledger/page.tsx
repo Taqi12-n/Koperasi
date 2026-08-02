@@ -5,9 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import AppShell from '@/components/layout/AppShell';
 import { fetchLedger } from '@/lib/api/ledger';
 import { fetchMembers } from '@/lib/api/members';
-import { formatCurrency, formatDate } from '@/lib/utils';
-import { TRANSACTION_TYPE_LABELS, TransactionType } from '@/lib/types';
+import { formatCurrency, formatDate, formatPrintTimestamp, printWithFileName } from '@/lib/utils';
+import { LedgerEntry, TRANSACTION_TYPE_LABELS, TransactionType } from '@/lib/types';
 import { BookOpen, Search, Printer, RefreshCw } from 'lucide-react';
+
+const EMPTY_MEMBERS: Awaited<ReturnType<typeof fetchMembers>> = [];
 
 export default function LedgerPage() {
   const [search, setSearch] = useState('');
@@ -18,23 +20,30 @@ export default function LedgerPage() {
     queryFn: () => fetchLedger({ search, member_id: memberFilter }),
   });
 
-  const { data: members = [] } = useQuery({
+  const { data: members = EMPTY_MEMBERS } = useQuery({
     queryKey: ['members'],
     queryFn: () => fetchMembers(),
   });
 
   const entries = ledgerRes?.data || [];
   const meta = ledgerRes?.meta;
+  const selectedMemberLabel =
+    memberFilter === 'all'
+      ? 'Semua Anggota'
+      : memberFilter === 'cash'
+        ? 'Koperasi (Kas)'
+        : members.find((member) => String(member.id) === memberFilter)?.name || 'Anggota Terpilih';
+  const printedAt = formatPrintTimestamp();
 
   const handlePrint = () => {
-    window.print();
+    printWithFileName('Buku Kas');
   };
 
   return (
     <AppShell>
       <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
         {/* Header */}
-        <div className="page-header">
+        <div className="page-header no-print">
           <div>
             <h1 className="page-title">Buku Kas</h1>
             <div className="page-subtitle">Dibuat otomatis dari seluruh transaksi • Hanya baca</div>
@@ -46,7 +55,7 @@ export default function LedgerPage() {
         </div>
 
         {/* Filters */}
-        <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
+        <div className="no-print" style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
           <div style={{ position: 'relative', flex: 1, maxWidth: 300 }}>
             <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
             <input className="input" style={{ paddingLeft: 32 }} placeholder="Cari anggota atau keterangan..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -60,32 +69,44 @@ export default function LedgerPage() {
           </select>
         </div>
 
-        {/* Summary row */}
-        {meta && (
-          <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-            <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Total Kredit</span>
-              <span style={{ fontWeight: 700, color: 'var(--color-secondary)', fontSize: 14 }}>
-                {formatCurrency(meta.total_credit)}
-              </span>
-            </div>
-            <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Total Debit</span>
-              <span style={{ fontWeight: 700, color: 'var(--color-danger)', fontSize: 14 }}>
-                {formatCurrency(meta.total_debit)}
-              </span>
-            </div>
-            <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Saldo Akhir</span>
-              <span style={{ fontWeight: 700, color: 'var(--color-primary)', fontSize: 14 }}>
-                {formatCurrency(meta.final_balance)}
-              </span>
+        <div className="print-area">
+          <div className="print-only print-header">
+            <div className="print-kicker">Koperasi Simpan</div>
+            <div className="print-title">Buku Kas</div>
+            <div className="print-meta">
+              <div><strong>Dicetak:</strong> {printedAt}</div>
+              <div><strong>Anggota:</strong> {selectedMemberLabel}</div>
+              <div><strong>Pencarian:</strong> {search || '-'}</div>
+              <div><strong>Jumlah entri:</strong> {meta?.total_entries ?? entries.length}</div>
             </div>
           </div>
-        )}
 
-        {/* Ledger Table */}
-        <div className="card" style={{ overflow: 'hidden' }}>
+          {/* Summary row */}
+          {meta && (
+            <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+              <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Total Kredit</span>
+                <span style={{ fontWeight: 700, color: 'var(--color-secondary)', fontSize: 14 }}>
+                  {formatCurrency(meta.total_credit)}
+                </span>
+              </div>
+              <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Total Debit</span>
+                <span style={{ fontWeight: 700, color: 'var(--color-danger)', fontSize: 14 }}>
+                  {formatCurrency(meta.total_debit)}
+                </span>
+              </div>
+              <div className="card" style={{ padding: '12px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Saldo Akhir</span>
+                <span style={{ fontWeight: 700, color: 'var(--color-primary)', fontSize: 14 }}>
+                  {formatCurrency(meta.final_balance)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Ledger Table */}
+          <div className="card" style={{ overflow: 'hidden' }}>
           {isLoading ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)' }}>
               Memuat buku kas...
@@ -94,7 +115,7 @@ export default function LedgerPage() {
             <div className="empty-state">
               <div style={{ color: 'var(--color-danger)', fontWeight: 600, marginBottom: 8 }}>Gagal memuat buku kas</div>
               <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 16 }}>{(error as Error)?.message}</div>
-              <button onClick={() => refetch()} className="btn btn-secondary btn-sm" style={{ margin: '0 auto' }}>
+              <button onClick={() => refetch()} className="btn btn-secondary btn-sm no-print" style={{ margin: '0 auto' }}>
                 <RefreshCw size={14} /> Coba Lagi
               </button>
             </div>
@@ -117,7 +138,7 @@ export default function LedgerPage() {
                 </tr>
               </thead>
               <tbody>
-                {entries.map((entry: any) => {
+                {entries.map((entry: LedgerEntry) => {
                   const type = entry.transaction_type || entry.type;
                   const memberName = entry.member_name || entry.memberName;
                   return (
@@ -147,10 +168,11 @@ export default function LedgerPage() {
               </tbody>
             </table>
           )}
-        </div>
+          </div>
 
-        <div style={{ marginTop: 10, fontSize: 12, color: 'var(--color-text-muted)', textAlign: 'center' }}>
-          {meta?.total_entries ?? entries.length} entri buku kas
+          <div style={{ marginTop: 10, fontSize: 12, color: 'var(--color-text-muted)', textAlign: 'center' }}>
+            {meta?.total_entries ?? entries.length} entri buku kas
+          </div>
         </div>
       </div>
     </AppShell>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import AppShell from '@/components/layout/AppShell';
 import { fetchReport } from '@/lib/api/reports';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, formatPrintTimestamp, printWithFileName } from '@/lib/utils';
 import {
   BarChart3,
   Printer,
@@ -37,6 +37,15 @@ const TABS: { id: ReportTab; label: string; icon: React.ReactNode }[] = [
   { id: 'monthly', label: 'Bulanan', icon: <BarChart3 size={13} /> },
 ];
 
+const REPORT_TITLES: Record<ReportTab, string> = {
+  savings: 'Laporan Simpanan',
+  loans: 'Laporan Pinjaman',
+  installments: 'Laporan Angsuran',
+  cash: 'Laporan Kas',
+  members: 'Laporan Anggota',
+  monthly: 'Laporan Bulanan',
+};
+
 export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState<ReportTab>('savings');
 
@@ -45,10 +54,11 @@ export default function ReportsPage() {
     queryFn: () => fetchReport(activeTab),
   });
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => printWithFileName(REPORT_TITLES[activeTab]);
 
   const reportData = reportRes?.data || [];
   const meta = reportRes?.meta || {};
+  const printedAt = formatPrintTimestamp();
 
   const renderSavingsReport = () => (
     <div>
@@ -291,7 +301,7 @@ export default function ReportsPage() {
   return (
     <AppShell>
       <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
-        <div className="page-header">
+        <div className="page-header no-print">
           <div>
             <h1 className="page-title">Laporan</h1>
             <div className="page-subtitle">Laporan digenerate otomatis dari REST API backend</div>
@@ -302,7 +312,7 @@ export default function ReportsPage() {
         </div>
 
         {/* Tab Navigation */}
-        <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--color-border)', paddingBottom: 0 }}>
+        <div className="no-print" style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--color-border)', paddingBottom: 0 }}>
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -336,7 +346,17 @@ export default function ReportsPage() {
             </button>
           </div>
         ) : (
-          <div className="animate-fade-in">
+          <div className="animate-fade-in print-area">
+            <div className="print-only print-header">
+              <div className="print-kicker">Koperasi Simpan</div>
+              <div className="print-title">{REPORT_TITLES[activeTab]}</div>
+              <div className="print-meta">
+                <div><strong>Dicetak:</strong> {printedAt}</div>
+                <div><strong>Jumlah data:</strong> {reportData.length} entri</div>
+                <div><strong>Sumber:</strong> REST API backend</div>
+                <div><strong>Format file:</strong> PDF</div>
+              </div>
+            </div>
             {tabContent[activeTab]}
           </div>
         )}

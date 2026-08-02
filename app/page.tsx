@@ -26,7 +26,7 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
+      <div style={{ padding: 'clamp(16px, 4vw, 32px) clamp(16px, 4vw, 32px)', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
         {/* Page Header */}
         <div className="page-header">
           <div>
@@ -69,7 +69,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Charts Row */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, marginBottom: 20 }}>
               <CashFlowChart data={data?.monthly_data} />
               <SavingsLoansChart data={data?.monthly_data} />
             </div>

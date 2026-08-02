@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import AppShell from '@/components/layout/AppShell';
 import AddTransactionDialog from '@/components/transactions/AddTransactionDialog';
@@ -11,10 +11,12 @@ import { Plus, Search, Trash2, ArrowLeftRight, RefreshCw } from 'lucide-react';
 import { toast } from '@/components/ui/ToastProvider';
 
 function txColor(type: TransactionType): string {
-  if (TRANSACTION_CATEGORIES.savings.includes(type)) return 'var(--color-secondary)';
-  if (type === 'loan_disbursement') return 'var(--color-warning)';
-  if (type === 'loan_installment') return 'var(--color-primary)';
-  if (type === 'cash_in') return 'var(--color-secondary)';
+  if (TRANSACTION_CATEGORIES.savings.includes(type))      return 'var(--color-secondary)';
+  if (type === 'loan_disbursement')                        return 'var(--color-warning)';
+  if (type === 'loan_installment')                         return 'var(--color-primary)';
+  if (type === 'infaq')                                    return 'var(--color-infaq)';
+  // Legacy types
+  if (type === 'cash_in')                                  return 'var(--color-secondary)';
   return 'var(--color-danger)';
 }
 
@@ -51,7 +53,7 @@ export default function TransactionsPage() {
 
   return (
     <AppShell>
-      <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
+      <div style={{ padding: 'clamp(16px, 4vw, 32px) clamp(16px, 4vw, 32px)', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
         {/* Header */}
         <div className="page-header">
           <div>
@@ -78,7 +80,6 @@ export default function TransactionsPage() {
           >
             <option value="all">Semua Jenis</option>
             <optgroup label="Simpanan">
-              <option value="savings_deposit">Setoran Simpanan</option>
               <option value="mandatory_savings">Simpanan Wajib</option>
               <option value="principal_savings">Simpanan Pokok</option>
               <option value="voluntary_savings">Simpanan Sukarela</option>
@@ -87,9 +88,8 @@ export default function TransactionsPage() {
               <option value="loan_disbursement">Pencairan Pinjaman</option>
               <option value="loan_installment">Angsuran Pinjaman</option>
             </optgroup>
-            <optgroup label="Kas">
-              <option value="cash_in">Kas Masuk</option>
-              <option value="cash_out">Kas Keluar</option>
+            <optgroup label="Infaq">
+              <option value="infaq">Infaq</option>
             </optgroup>
           </select>
         </div>
@@ -119,54 +119,105 @@ export default function TransactionsPage() {
               </div>
             </div>
           ) : (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Tanggal</th>
-                  <th>Anggota</th>
-                  <th>Jenis Transaksi</th>
-                  <th>Keterangan</th>
-                  <th className="numeric">Jumlah</th>
-                  <th style={{ width: 48 }}></th>
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              {/* Desktop table */}
+              <table className="data-table desktop-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Anggota</th>
+                    <th>Jenis Transaksi</th>
+                    <th>Keterangan</th>
+                    <th className="numeric">Jumlah</th>
+                    <th style={{ width: 48 }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transactions.map((tx: any) => {
+                    const type = tx.transaction_type || tx.type;
+                    const memberName = tx.member_name || tx.memberName;
+                    const color = txColor(type as TransactionType);
+                    return (
+                      <tr key={tx.id}>
+                        <td style={{ color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{formatDate(tx.date)}</td>
+                        <td style={{ fontWeight: 500 }}>{memberName}</td>
+                        <td>
+                          <span className="badge" style={{ background: color + '16', color }}>
+                            {TRANSACTION_TYPE_LABELS[type as TransactionType] || type}
+                          </span>
+                        </td>
+                        <td style={{ color: 'var(--color-text-secondary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {tx.description || '—'}
+                        </td>
+                        <td className="numeric" style={{ fontWeight: 600, color, fontVariantNumeric: 'tabular-nums' }}>
+                          {formatCurrency(tx.amount)}
+                        </td>
+                        <td>
+                          {confirmDelete === tx.id ? (
+                            <div style={{ display: 'flex', gap: 4 }}>
+                              <button onClick={() => deleteMut.mutate(tx.id)} disabled={deleteMut.isPending} className="btn btn-danger btn-sm" style={{ padding: '3px 8px', fontSize: 11 }}>Ya</button>
+                              <button onClick={() => setConfirmDelete(null)} className="btn btn-secondary btn-sm" style={{ padding: '3px 8px', fontSize: 11 }}>Batal</button>
+                            </div>
+                          ) : (
+                            <button onClick={() => setConfirmDelete(tx.id)} className="btn btn-ghost btn-sm" style={{ padding: '4px 6px', color: 'var(--color-text-muted)' }}>
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {/* Mobile card list */}
+              <div className="mobile-card-list" style={{ padding: '12px 16px' }}>
                 {transactions.map((tx: any) => {
                   const type = tx.transaction_type || tx.type;
                   const memberName = tx.member_name || tx.memberName;
                   const color = txColor(type as TransactionType);
                   return (
-                    <tr key={tx.id}>
-                      <td style={{ color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{formatDate(tx.date)}</td>
-                      <td style={{ fontWeight: 500 }}>{memberName}</td>
-                      <td>
-                        <span className="badge" style={{ background: color + '16', color }}>
-                          {TRANSACTION_TYPE_LABELS[type as TransactionType] || type}
-                        </span>
-                      </td>
-                      <td style={{ color: 'var(--color-text-secondary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {tx.description || '—'}
-                      </td>
-                      <td className="numeric" style={{ fontWeight: 600, color, fontVariantNumeric: 'tabular-nums' }}>
-                        {formatCurrency(tx.amount)}
-                      </td>
-                      <td>
+                    <div key={tx.id} className="mobile-card-item">
+                      <div className="mobile-card-row">
+                        <div>
+                          <span className="badge" style={{ background: color + '16', color, marginBottom: 4 }}>
+                            {TRANSACTION_TYPE_LABELS[type as TransactionType] || type}
+                          </span>
+                          <div style={{ fontSize: 11.5, color: 'var(--color-text-muted)', marginTop: 2 }}>{formatDate(tx.date)}</div>
+                        </div>
+                        <div style={{ fontWeight: 700, color, fontSize: 14, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>
+                          {formatCurrency(tx.amount)}
+                        </div>
+                      </div>
+                      {memberName && (
+                        <div className="mobile-card-row" style={{ marginTop: 6 }}>
+                          <span className="mobile-card-label">Anggota</span>
+                          <span className="mobile-card-value">{memberName}</span>
+                        </div>
+                      )}
+                      {tx.description && (
+                        <div className="mobile-card-row">
+                          <span className="mobile-card-label">Keterangan</span>
+                          <span className="mobile-card-value" style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{tx.description}</span>
+                        </div>
+                      )}
+                      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
                         {confirmDelete === tx.id ? (
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            <button onClick={() => deleteMut.mutate(tx.id)} disabled={deleteMut.isPending} className="btn btn-danger btn-sm" style={{ padding: '3px 8px', fontSize: 11 }}>Ya</button>
-                            <button onClick={() => setConfirmDelete(null)} className="btn btn-secondary btn-sm" style={{ padding: '3px 8px', fontSize: 11 }}>Batal</button>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button onClick={() => deleteMut.mutate(tx.id)} disabled={deleteMut.isPending} className="btn btn-danger btn-sm" style={{ fontSize: 11 }}>Ya, Hapus</button>
+                            <button onClick={() => setConfirmDelete(null)} className="btn btn-secondary btn-sm" style={{ fontSize: 11 }}>Batal</button>
                           </div>
                         ) : (
-                          <button onClick={() => setConfirmDelete(tx.id)} className="btn btn-ghost btn-sm" style={{ padding: '4px 6px', color: 'var(--color-text-muted)' }}>
-                            <Trash2 size={13} />
+                          <button onClick={() => setConfirmDelete(tx.id)} className="btn btn-ghost btn-sm" style={{ color: 'var(--color-text-muted)', fontSize: 11 }}>
+                            <Trash2 size={12} /> Hapus
                           </button>
                         )}
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+            </>
           )}
         </div>
 

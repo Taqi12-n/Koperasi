@@ -199,7 +199,7 @@ export const SAMPLE_TRANSACTIONS: Transaction[] = [
 ];
 
 export const DEFAULT_SETTINGS: CooperativeSettings = {
-  name: 'Koperasi Simpan Pinjam Bersama',
+  name: 'Koperasi Al-Islam',
   address: 'Jl. Koperasi No. 1, Jakarta Pusat 10110',
   phone: '021-1234-5678',
   email: 'admin@koperasibersama.co.id',

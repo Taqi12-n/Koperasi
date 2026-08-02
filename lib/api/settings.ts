@@ -5,7 +5,7 @@ export async function fetchSettings(): Promise<CooperativeSettings> {
   const { data } = await apiClient.get<{ data: Record<string, string> }>('/settings');
   const raw = data.data || {};
   return {
-    name: raw.name || 'Koperasi Simpan Pinjam Bersama',
+    name: raw.name || 'Koperasi Al-Islam',
     address: raw.address || 'Jl. Koperasi No. 1, Jakarta Pusat 10110',
     phone: raw.phone || '021-1234-5678',
     email: raw.email || 'admin@koperasibersama.co.id',

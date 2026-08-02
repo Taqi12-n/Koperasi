@@ -1,10 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import QueryProvider from "@/components/providers/QueryProvider";
+import AuthProvider from "@/components/providers/AuthProvider";
 
 export const metadata: Metadata = {
-  title: "Koperasi Management Platform",
-  description: "Sistem manajemen koperasi simpan pinjam — kelola anggota, simpanan, dan pinjaman dalam satu platform.",
+  title: "Koperasi Al-Islam — Admin Panel",
+  description: "Sistem manajemen koperasi al-islam — kelola anggota, simpanan, dan pinjaman dalam satu platform.",
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({
@@ -15,7 +22,9 @@ export default function RootLayout({
   return (
     <html lang="id" className="h-full">
       <body className="h-full antialiased">
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </QueryProvider>
       </body>
     </html>
   );

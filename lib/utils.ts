@@ -86,3 +86,38 @@ export function formatAmountInput(value: string): string {
   if (!num) return '';
   return new Intl.NumberFormat('id-ID').format(parseInt(num, 10));
 }
+
+export function formatPrintTimestamp(date = new Date()): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+export function formatFilenameTimestamp(date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join('-') + '_' + [pad(date.getHours()), pad(date.getMinutes())].join('-');
+}
+
+export function printWithFileName(baseName: string) {
+  const previousTitle = document.title;
+  const cleanBaseName = baseName
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+
+  document.title = `${cleanBaseName}_${formatFilenameTimestamp()}`;
+
+  const restoreTitle = () => {
+    document.title = previousTitle;
+    window.removeEventListener('afterprint', restoreTitle);
+  };
+
+  window.addEventListener('afterprint', restoreTitle);
+  window.print();
+  window.setTimeout(restoreTitle, 1000);
+}
