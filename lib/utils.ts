@@ -17,17 +17,13 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+const COMPACT_UNITS: [number, string][] = [[1_000_000_000, 'miliar'], [1_000_000, 'jt'], [1_000, 'rb']];
+
 export function formatCurrencyCompact(amount: number): string {
-  if (amount >= 1_000_000_000) {
-    return `Rp${(amount / 1_000_000_000).toFixed(1)}M`;
-  }
-  if (amount >= 1_000_000) {
-    return `Rp${(amount / 1_000_000).toFixed(1)}Jt`;
-  }
-  if (amount >= 1_000) {
-    return `Rp${(amount / 1_000).toFixed(0)}rb`;
-  }
-  return formatCurrency(amount);
+  const unit = COMPACT_UNITS.find(([size]) => Math.abs(amount) >= size);
+  if (!unit) return formatCurrency(amount);
+  const value = (Math.abs(amount) / unit[0]).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  return `${amount < 0 ? '-' : ''}Rp ${value} ${unit[1]}`;
 }
 
 export function formatDate(dateStr: string): string {

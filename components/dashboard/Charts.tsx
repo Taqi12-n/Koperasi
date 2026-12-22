@@ -1,117 +1,119 @@
 'use client';
 
-import { useMemo } from 'react';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Legend,
-} from 'recharts';
-import { formatCurrencyCompact } from '@/lib/utils';
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { MonthlyData } from '@/lib/types';
+import { formatCurrency, formatCurrencyCompact } from '@/lib/utils';
 
-const EMPTY_MONTHLY_DATA: MonthlyData[] = [];
+// Pasangan ini lolos uji kontras dan buta warna di atas putih.
+const COBALT = '#2743E3';
+const SKY = '#3E9BDC';
+const COBALT_QUIET = '#A3B7FA';
 
-interface TooltipPayload {
-  name: string;
-  color: string;
-  value: number;
+const AXIS = { fontSize: 13, fill: '#4A5682' };
+const HOVER = { fill: '#DCE5FF', opacity: 0.6 };
+
+interface TipProps {
+  active?: boolean;
+  label?: string;
+  payload?: { name: string; value: number }[];
+  colors?: Record<string, string>;
 }
 
-function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: TooltipPayload[]; label?: string }) {
+function Tip({ active, label, payload, colors }: TipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div
-      style={{
-        background: 'white',
-        border: '1px solid var(--color-border)',
-        borderRadius: 8,
-        padding: '10px 14px',
-        boxShadow: 'var(--shadow-dropdown)',
-        fontSize: 12,
-      }}
-    >
-      <div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>{label}</div>
+    <div className="tip">
+      <strong>{label}</strong>
       {payload.map((p) => (
-        <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-          <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color, display: 'inline-block' }} />
-          <span style={{ color: 'var(--color-text-secondary)' }}>{p.name}:</span>
-          <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{formatCurrencyCompact(p.value)}</span>
+        <div key={p.name}>
+          {colors && <i style={{ background: colors[p.name], outline: '1px solid #fff' }} />}
+          {p.name} {formatCurrency(p.value)}
         </div>
       ))}
     </div>
   );
 }
 
-export function CashFlowChart({ data = EMPTY_MONTHLY_DATA }: { data?: MonthlyData[] }) {
-  const chartData = useMemo(() => data.map((d) => ({
+const FLOW_COLORS = { Masuk: COBALT, Keluar: SKY };
+
+export function CashFlowChart({ data }: { data: MonthlyData[] }) {
+  const rows = data.map((d) => ({
     month: d.month,
-    'Kas Masuk': (d.savings || 0) + (d.installments || 0) + (d.infaq || 0) + (d.cashIn || d.cash_in || 0),
-    'Kas Keluar': (d.loans || 0) + (d.withdrawals || 0) + (d.cashOut || d.cash_out || 0),
-  })), [data]);
+    Masuk: d.savings + d.installments + (d.infaq ?? 0) + (d.cash_in ?? 0),
+    Keluar: d.loans + (d.withdrawals ?? 0) + (d.cash_out ?? 0),
+  }));
+  const hasData = rows.some((r) => r.Masuk || r.Keluar);
 
   return (
-    <div className="card" style={{ padding: '20px', height: 280 }}>
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--color-text)' }}>Arus Kas</div>
-        <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>6 bulan terakhir</div>
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Arus kas {data.length} bulan terakhir</h2>
+        <div className="legend">
+          {Object.entries(FLOW_COLORS).map(([name, color]) => (
+            <span key={name}><i style={{ background: color }} />{name}</span>
+          ))}
+        </div>
       </div>
-      <ResponsiveContainer width="100%" height={195}>
-        <AreaChart data={chartData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-          <defs>
-            <linearGradient id="colorIn" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#10B981" stopOpacity={0.12} />
-              <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="colorOut" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#EF4444" stopOpacity={0.12} />
-              <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-          <XAxis dataKey="month" tick={{ fontSize: 11.5, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} tickFormatter={(v) => formatCurrencyCompact(v)} />
-          <Tooltip content={<CustomTooltip />} />
-          <Area type="monotone" dataKey="Kas Masuk" stroke="#10B981" strokeWidth={1.5} fill="url(#colorIn)" />
-          <Area type="monotone" dataKey="Kas Keluar" stroke="#EF4444" strokeWidth={1.5} fill="url(#colorOut)" />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
+      <div className="chart-body" aria-hidden="true">
+        <ResponsiveContainer width="100%" height={250}>
+          <BarChart data={rows} barGap={2} maxBarSize={24} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke="#E6ECFD" vertical={false} />
+            <XAxis dataKey="month" tick={AXIS} axisLine={false} tickLine={false} />
+            <YAxis tick={AXIS} axisLine={false} tickLine={false} width={74} tickCount={4} domain={hasData ? undefined : [0, 1_000_000]} tickFormatter={formatCurrencyCompact} />
+            <Tooltip content={<Tip colors={FLOW_COLORS} />} cursor={HOVER} />
+            <Bar dataKey="Masuk" fill={COBALT} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="Keluar" fill={SKY} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <table className="sr-only">
+        <caption>Arus kas per bulan</caption>
+        <thead><tr><th>Bulan</th><th>Masuk</th><th>Keluar</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}><td>{r.month}</td><td>{formatCurrency(r.Masuk)}</td><td>{formatCurrency(r.Keluar)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
-export function SavingsLoansChart({ data = EMPTY_MONTHLY_DATA }: { data?: MonthlyData[] }) {
-  const chartData = useMemo(() => data.map((d) => ({
-    month: d.month,
-    Simpanan: d.savings || 0,
-    Pinjaman: d.loans || 0,
-    Angsuran: d.installments || 0,
-  })), [data]);
+const SERIES = [
+  { key: 'savings', label: 'Simpanan masuk' },
+  { key: 'loans', label: 'Pinjaman dicairkan' },
+  { key: 'installments', label: 'Angsuran diterima' },
+] as const;
+
+/** Tiga grafik kecil berskala sama, sehingga tinggi batang bisa dibandingkan antar grafik. */
+export function MonthlyActivity({ data }: { data: MonthlyData[] }) {
+  const max = Math.max(1, ...data.flatMap((d) => SERIES.map((s) => d[s.key])));
+  const latest = data.at(-1);
 
   return (
-    <div className="card" style={{ padding: '20px', height: 280 }}>
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--color-text)' }}>Simpanan & Pinjaman</div>
-        <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>Perbandingan bulanan</div>
+    <section className="panel panel-tint">
+      <div className="panel-head">
+        <h2>Aktivitas per bulan</h2>
+        <span className="chart-note">Angka menunjukkan bulan ini</span>
       </div>
-      <ResponsiveContainer width="100%" height={195}>
-        <BarChart data={chartData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }} barSize={8} barGap={3}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-          <XAxis dataKey="month" tick={{ fontSize: 11.5, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} tickFormatter={(v) => formatCurrencyCompact(v)} />
-          <Tooltip content={<CustomTooltip />} />
-          <Legend wrapperStyle={{ fontSize: 11.5, paddingTop: 8 }} />
-          <Bar dataKey="Simpanan" fill="#10B981" radius={[3,3,0,0]} />
-          <Bar dataKey="Pinjaman" fill="#F59E0B" radius={[3,3,0,0]} />
-          <Bar dataKey="Angsuran" fill="#2563EB" radius={[3,3,0,0]} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
+      <div className="multiples">
+        {SERIES.map(({ key, label }) => (
+          <div key={key}>
+            <h3>{label}</h3>
+            <strong>{formatCurrency(latest?.[key] ?? 0)}</strong>
+            <ResponsiveContainer width="100%" height={120}>
+              <BarChart data={data} maxBarSize={24} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                <XAxis dataKey="month" tick={{ ...AXIS, fontSize: 12 }} axisLine={{ stroke: '#C6D3F8' }} tickLine={false} interval="preserveStartEnd" />
+                <YAxis hide domain={[0, max]} />
+                <Tooltip content={<Tip />} cursor={{ fill: '#fff', opacity: 0.6 }} />
+                <Bar dataKey={key} name={label} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  {data.map((_, i) => <Cell key={i} fill={i === data.length - 1 ? COBALT : COBALT_QUIET} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

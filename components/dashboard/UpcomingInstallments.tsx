@@ -1,39 +1,48 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
 import { UpcomingInstallment } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
-export default function UpcomingInstallments({ items = [] }: { items?: UpcomingInstallment[] }) {
+const PREVIEW = 4;
+
+export default function UpcomingInstallments({ items }: { items: UpcomingInstallment[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const late = items.filter((item) => item.overdue).length;
+  const visible = expanded ? items : items.slice(0, PREVIEW);
+
   return (
-    <div className="card" style={{ marginBottom: 20 }}>
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--color-border)' }}>
-        <div style={{ fontWeight: 600, fontSize: 13.5 }}>Pengingat Angsuran</div>
-        <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 1 }}>
-          Jatuh tempo satu bulan setelah pencairan atau angsuran terakhir
-        </div>
+    <section className="glass due">
+      <div className="due-head">
+        <h2>Angsuran jatuh tempo</h2>
+        {late > 0 && <span className="status status-bad">{late} terlambat</span>}
       </div>
       {items.length === 0 ? (
-        <div style={{ padding: 20, fontSize: 13, color: 'var(--color-text-muted)' }}>Tidak ada pinjaman berjalan.</div>
+        <p className="muted">Tidak ada pinjaman berjalan. Jatuh tempo muncul di sini setelah pinjaman dicairkan.</p>
       ) : (
-        items.map((item) => (
-          <Link
-            key={item.member_id}
-            href={`/members/${item.member_id}`}
-            style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-              padding: '10px 20px', textDecoration: 'none', color: 'inherit',
-              borderBottom: '1px solid var(--color-border-light)',
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 500, fontSize: 13.5 }}>{item.member_name}</div>
-              <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Sisa {formatCurrency(item.remaining_loan)}</div>
-            </div>
-            <span className={`badge ${item.overdue ? 'badge-red' : 'badge-blue'}`}>
-              {item.overdue ? 'Terlambat sejak' : 'Jatuh tempo'} {formatDate(item.due_date)}
-            </span>
-          </Link>
-        ))
+        <ul>
+          {visible.map((item) => (
+            <li key={item.member_id}>
+              <Link href={`/members/${item.member_id}`} className="due-row">
+                <span>
+                  <span className="strong">{item.member_name}</span>
+                  <small>Sisa {formatCurrency(item.remaining_loan)}</small>
+                </span>
+                <span className={`nowrap ${item.overdue ? 'out strong' : ''}`}>
+                  {formatDate(item.due_date)}
+                  {item.overdue && <small>Terlambat</small>}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+      {items.length > PREVIEW && (
+        <button className="text-link due-more" onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Ringkas' : `Tampilkan semua (${items.length})`}
+        </button>
+      )}
+    </section>
   );
 }
