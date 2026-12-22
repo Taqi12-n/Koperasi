@@ -29,7 +29,7 @@ class ReportController extends Controller
     private function savingsReport(): JsonResponse
     {
         $txns = Transaction::with('member:id,name,member_number')
-            ->whereIn('transaction_type', Transaction::SAVINGS_TYPES)
+            ->whereIn('transaction_type', [...Transaction::SAVINGS_TYPES, Transaction::WITHDRAWAL_TYPE])
             ->orderByDesc('date')->get();
 
         return response()->json([
@@ -42,7 +42,7 @@ class ReportController extends Controller
                 'amount'           => $tx->amount,
             ]),
             'meta' => [
-                'total' => $txns->sum('amount'),
+                'total' => $txns->sum(fn ($tx) => $tx->isCreditType() ? $tx->amount : -$tx->amount),
                 'count' => $txns->count(),
             ],
         ]);
@@ -50,7 +50,7 @@ class ReportController extends Controller
 
     private function loansReport(): JsonResponse
     {
-        $members = Member::withoutTrashed()->get()->map(function (Member $m) {
+        $members = Member::withTrashed()->withBalances()->orderBy('member_number')->get()->map(function (Member $m) {
             return [
                 'id'                 => $m->id,
                 'member_number'      => $m->member_number,
@@ -95,10 +95,10 @@ class ReportController extends Controller
 
     private function cashReport(): JsonResponse
     {
-        $txns = Transaction::whereIn('transaction_type', ['cash_in', 'cash_out'])
+        $txns = Transaction::whereIn('transaction_type', Transaction::MEMBERLESS_TYPES)
             ->orderByDesc('date')->get();
 
-        $totalIn  = $txns->where('transaction_type', 'cash_in')->sum('amount');
+        $totalIn  = $txns->whereIn('transaction_type', ['cash_in', 'infaq'])->sum('amount');
         $totalOut = $txns->where('transaction_type', 'cash_out')->sum('amount');
 
         return response()->json([
@@ -119,7 +119,7 @@ class ReportController extends Controller
 
     private function membersReport(): JsonResponse
     {
-        $members = Member::withoutTrashed()->orderBy('member_number')->get()->map(fn (Member $m) => [
+        $members = Member::withBalances()->orderBy('member_number')->get()->map(fn (Member $m) => [
             'id'                 => $m->id,
             'member_number'      => $m->member_number,
             'name'               => $m->name,
@@ -144,6 +144,8 @@ class ReportController extends Controller
 
     private function monthlyReport(Request $request): JsonResponse
     {
+        $request->validate(['months' => 'integer|min:1|max:24']);
+
         $months  = (int) $request->query('months', 12);
         $monthly = $this->dashboardRepo->getMonthlyBreakdown($months);
 

@@ -3,7 +3,6 @@
 namespace App\Repositories;
 
 use App\Models\ActivityLog;
-use Illuminate\Http\Request;
 
 class ActivityLogRepository
 {
@@ -12,9 +11,9 @@ class ActivityLogRepository
     public function log(
         string $action,
         ?int $memberId,
-        ?string $transactionType,
-        ?int $amount,
-        ?string $description,
+        ?string $transactionType = null,
+        ?int $amount = null,
+        ?string $description = null,
     ): ActivityLog {
         return $this->model->create([
             'action'           => $action,
@@ -22,7 +21,7 @@ class ActivityLogRepository
             'transaction_type' => $transactionType,
             'amount'           => $amount,
             'description'      => $description,
-            'recorded_by'      => 'admin',
+            'recorded_by'      => auth()->user()?->username ?? 'sistem',
             'ip_address'       => request()?->ip(),
         ]);
     }

@@ -11,7 +11,7 @@ class Transaction extends Model
 {
     use HasFactory, SoftDeletes;
 
-    /** Transaction types that credit cooperative cash */
+    /** Setoran simpanan anggota */
     public const SAVINGS_TYPES = [
         'savings_deposit',
         'mandatory_savings',
@@ -23,16 +23,18 @@ class Transaction extends Model
 
     public const INSTALLMENT_TYPES = ['loan_installment'];
 
-    public const ALL_TYPES = [
-        'savings_deposit',
-        'mandatory_savings',
-        'principal_savings',
-        'voluntary_savings',
-        'loan_disbursement',
-        'loan_installment',
-        'cash_in',
-        'cash_out',
-    ];
+    public const WITHDRAWAL_TYPE = 'savings_withdrawal';
+
+    /** Jenis yang tidak memerlukan anggota */
+    public const MEMBERLESS_TYPES = ['infaq', 'cash_in', 'cash_out'];
+
+    /** Jenis yang menambah kas koperasi */
+    public const CREDIT_TYPES = [...self::SAVINGS_TYPES, 'loan_installment', 'infaq', 'cash_in'];
+
+    /** Jenis yang mengurangi kas koperasi */
+    public const DEBIT_TYPES = ['loan_disbursement', self::WITHDRAWAL_TYPE, 'cash_out'];
+
+    public const ALL_TYPES = [...self::CREDIT_TYPES, ...self::DEBIT_TYPES];
 
     protected $fillable = [
         'date',
@@ -55,6 +57,12 @@ class Transaction extends Model
         return $this->belongsTo(Member::class)->withTrashed();
     }
 
+    public static function cashBalance(): int
+    {
+        return (int) static::whereIn('transaction_type', self::CREDIT_TYPES)->sum('amount')
+            - (int) static::whereIn('transaction_type', self::DEBIT_TYPES)->sum('amount');
+    }
+
     // ─── Helpers ─────────────────────────────────────────────────────
 
     public function getMemberNameAttribute(): string
@@ -67,11 +75,7 @@ class Transaction extends Model
      */
     public function isCreditType(): bool
     {
-        return in_array($this->transaction_type, [
-            ...self::SAVINGS_TYPES,
-            'loan_installment',
-            'cash_in',
-        ], true);
+        return in_array($this->transaction_type, self::CREDIT_TYPES, true);
     }
 
     /**
@@ -79,9 +83,6 @@ class Transaction extends Model
      */
     public function isDebitType(): bool
     {
-        return in_array($this->transaction_type, [
-            'loan_disbursement',
-            'cash_out',
-        ], true);
+        return in_array($this->transaction_type, self::DEBIT_TYPES, true);
     }
 }

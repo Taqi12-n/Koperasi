@@ -13,6 +13,7 @@ class KoperasiApiTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        $this->signIn();
     }
 
     public function test_dashboard_returns_successful_data(): void
@@ -47,9 +48,11 @@ class KoperasiApiTest extends TestCase
 
     public function test_can_create_transaction_atomically(): void
     {
+        $member = $this->member();
+
         $response = $this->postJson('/api/transactions', [
             'date'             => '2026-07-31',
-            'member_id'        => 1,
+            'member_id'        => $member->id,
             'transaction_type' => 'savings_deposit',
             'amount'           => 250000,
             'description'      => 'Test setoran',

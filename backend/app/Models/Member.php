@@ -12,6 +12,13 @@ class Member extends Model
 {
     use HasFactory, SoftDeletes;
 
+    private const BALANCE_TYPES = [
+        'sum_deposits'     => Transaction::SAVINGS_TYPES,
+        'sum_withdrawals'  => [Transaction::WITHDRAWAL_TYPE],
+        'sum_loans'        => Transaction::LOAN_TYPES,
+        'sum_installments' => Transaction::INSTALLMENT_TYPES,
+    ];
+
     protected $fillable = [
         'member_number',
         'name',
@@ -45,45 +52,50 @@ class Member extends Model
         return $query->where('status', 'active');
     }
 
-    // ─── Computed attributes (used by repositories) ──────────────────
+    /** Memuat seluruh total keuangan dalam satu query, untuk daftar anggota. */
+    public function scopeWithBalances(Builder $query): Builder
+    {
+        $sums = [];
+        foreach (self::BALANCE_TYPES as $alias => $types) {
+            $sums["transactions as $alias"] = fn (Builder $q) => $q->whereIn('transaction_type', $types);
+        }
 
-    /**
-     * Get total savings for this member.
-     * Computed from transactions — never stored.
-     */
+        return $query->withSum($sums, 'amount');
+    }
+
+    // ─── Computed attributes (dihitung dari transaksi, tidak pernah disimpan) ───
+
     public function getTotalSavingsAttribute(): int
     {
-        return (int) $this->transactions()
-            ->whereIn('transaction_type', Transaction::SAVINGS_TYPES)
-            ->sum('amount');
+        return $this->balance('sum_deposits') - $this->balance('sum_withdrawals');
     }
 
-    /**
-     * Get total loans disbursed to this member.
-     */
     public function getTotalLoansAttribute(): int
     {
-        return (int) $this->transactions()
-            ->where('transaction_type', 'loan_disbursement')
-            ->sum('amount');
+        return $this->balance('sum_loans');
     }
 
-    /**
-     * Get total installments paid by this member.
-     */
     public function getTotalInstallmentsAttribute(): int
     {
-        return (int) $this->transactions()
-            ->where('transaction_type', 'loan_installment')
-            ->sum('amount');
+        return $this->balance('sum_installments');
     }
 
-    /**
-     * Get outstanding loan balance.
-     */
     public function getRemainingLoanAttribute(): int
     {
         return max(0, $this->total_loans - $this->total_installments);
+    }
+
+    /** @param  list<string>  $types */
+    public function sumOf(array $types): int
+    {
+        return (int) $this->transactions()->whereIn('transaction_type', $types)->sum('amount');
+    }
+
+    private function balance(string $alias): int
+    {
+        return array_key_exists($alias, $this->attributes)
+            ? (int) $this->attributes[$alias]
+            : $this->sumOf(self::BALANCE_TYPES[$alias]);
     }
 
     // ─── Auto-generate member number ─────────────────────────────────
@@ -92,8 +104,9 @@ class Member extends Model
     {
         static::creating(function (Member $member) {
             if (empty($member->member_number)) {
-                $count = static::withTrashed()->count();
-                $member->member_number = 'KOP-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+                // Memakai id terbesar, bukan jumlah baris, agar nomor tidak pernah terpakai ulang.
+                $next = (int) static::withTrashed()->max('id') + 1;
+                $member->member_number = 'KOP-' . str_pad($next, 4, '0', STR_PAD_LEFT);
             }
         });
     }

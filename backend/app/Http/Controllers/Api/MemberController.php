@@ -19,12 +19,25 @@ class MemberController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'search'   => 'nullable|string|max:100',
+            'per_page' => 'integer|min:1|max:100',
+        ]);
+
         $members = $this->repo->paginate(
             filters: $request->only(['search', 'status']),
             perPage: (int) $request->query('per_page', 20),
         );
 
         return MemberResource::collection($members);
+    }
+
+    /** Daftar ringkas seluruh anggota untuk pilihan di form dan filter. */
+    public function options(): JsonResponse
+    {
+        return response()->json([
+            'data' => Member::orderBy('member_number')->get(['id', 'member_number', 'name', 'status']),
+        ]);
     }
 
     public function store(StoreMemberRequest $request): JsonResponse
@@ -39,7 +52,7 @@ class MemberController extends Controller
 
     public function show(Member $member): JsonResponse
     {
-        $member->load('transactions');
+        $member->load(['transactions' => fn ($q) => $q->with('member:id,name,member_number')->orderByDesc('date')->orderByDesc('id')]);
 
         return response()->json([
             'data' => new MemberDetailResource($member),

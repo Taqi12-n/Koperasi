@@ -17,6 +17,13 @@ class TransactionController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'search'    => 'nullable|string|max:100',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to'   => 'nullable|date_format:Y-m-d',
+            'per_page'  => 'integer|min:1|max:100',
+        ]);
+
         $transactions = $this->repo->paginate(
             filters: $request->only(['search', 'type', 'member_id', 'date_from', 'date_to']),
             perPage: (int) $request->query('per_page', 20),

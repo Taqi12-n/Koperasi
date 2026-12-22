@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { format, parseISO, isValid } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { CsvValue, toCsv } from './csv';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -16,17 +17,13 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+const COMPACT_UNITS: [number, string][] = [[1_000_000_000, 'miliar'], [1_000_000, 'jt'], [1_000, 'rb']];
+
 export function formatCurrencyCompact(amount: number): string {
-  if (amount >= 1_000_000_000) {
-    return `Rp${(amount / 1_000_000_000).toFixed(1)}M`;
-  }
-  if (amount >= 1_000_000) {
-    return `Rp${(amount / 1_000_000).toFixed(1)}Jt`;
-  }
-  if (amount >= 1_000) {
-    return `Rp${(amount / 1_000).toFixed(0)}rb`;
-  }
-  return formatCurrency(amount);
+  const unit = COMPACT_UNITS.find(([size]) => Math.abs(amount) >= size);
+  if (!unit) return formatCurrency(amount);
+  const value = (Math.abs(amount) / unit[0]).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  return `${amount < 0 ? '-' : ''}Rp ${value} ${unit[1]}`;
 }
 
 export function formatDate(dateStr: string): string {
@@ -66,10 +63,6 @@ export function generateId(): string {
 export function generateMemberNumber(existingCount: number): string {
   const num = String(existingCount + 1).padStart(4, '0');
   return `KOP-${num}`;
-}
-
-export function todayISO(): string {
-  return new Date().toISOString().split('T')[0];
 }
 
 export function nowISO(): string {
@@ -120,4 +113,13 @@ export function printWithFileName(baseName: string) {
   window.addEventListener('afterprint', restoreTitle);
   window.print();
   window.setTimeout(restoreTitle, 1000);
+}
+
+export function downloadCsv(baseName: string, headers: string[], rows: CsvValue[][]) {
+  const url = URL.createObjectURL(new Blob([toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${baseName.replace(/\s+/g, '-')}_${formatFilenameTimestamp()}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }

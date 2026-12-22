@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from "next";
+import { Figtree } from "next/font/google";
 import "./globals.css";
 import QueryProvider from "@/components/providers/QueryProvider";
 import AuthProvider from "@/components/providers/AuthProvider";
 
+const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
+
 export const metadata: Metadata = {
-  title: "Koperasi Al-Islam — Admin Panel",
-  description: "Sistem manajemen koperasi al-islam — kelola anggota, simpanan, dan pinjaman dalam satu platform.",
+  title: "Koperasi Al-Islam",
+  description: "Pencatatan anggota, simpanan, pinjaman, dan kas Koperasi Al-Islam.",
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#a3b9fd',
 };
 
 export default function RootLayout({
@@ -20,8 +24,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className="h-full">
-      <body className="h-full antialiased">
+    <html lang="id" className={figtree.variable}>
+      <body>
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
         </QueryProvider>

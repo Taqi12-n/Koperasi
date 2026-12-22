@@ -1,89 +1,58 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import AppShell from '@/components/layout/AppShell';
-import KPICards from '@/components/dashboard/KPICards';
-import { CashFlowChart, SavingsLoansChart } from '@/components/dashboard/Charts';
-import RecentTransactions from '@/components/dashboard/RecentTransactions';
-import AddTransactionDialog from '@/components/transactions/AddTransactionDialog';
+import CashHero from '@/components/dashboard/CashHero';
+import { CashFlowChart, MonthlyActivity } from '@/components/dashboard/Charts';
+import TransactionTable from '@/components/transactions/TransactionTable';
+import { Figures } from '@/components/ui/DataDisplay';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { fetchDashboardData } from '@/lib/api/dashboard';
-import { Plus, Calendar, RefreshCw } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
 
 export default function DashboardPage() {
-  const [txDialogOpen, setTxDialogOpen] = useState(false);
-  const today = new Date().toLocaleDateString('id-ID', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard'],
     queryFn: fetchDashboardData,
   });
+  const stats = data?.stats;
 
   return (
-    <AppShell>
-      <div style={{ padding: 'clamp(16px, 4vw, 32px) clamp(16px, 4vw, 32px)', maxWidth: 1400, margin: '0 auto', width: '100%' }} className="animate-fade-in">
-        {/* Page Header */}
-        <div className="page-header">
-          <div>
-            <h1 className="page-title">Dashboard</h1>
-            <div className="page-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <Calendar size={12} style={{ color: 'var(--color-text-muted)' }} />
-              {today}
-            </div>
+    <AppShell hero={<CashHero stats={stats} installments={data?.upcoming_installments} />}>
+      {isLoading ? (
+        <div className="panel"><LoadingState label="Memuat dashboard" /></div>
+      ) : !data || !stats ? (
+        <div className="panel"><ErrorState title="Dashboard gagal dimuat" error={error} onRetry={refetch} /></div>
+      ) : (
+        <>
+          <div className="bento">
+            <Figures
+              className="figures-2"
+              items={[
+                { label: 'Simpanan anggota', value: formatCurrency(stats.total_savings ?? 0), note: 'Setelah penarikan' },
+                { label: 'Pinjaman dicairkan', value: formatCurrency(stats.total_loans_out ?? 0), note: 'Sejak awal' },
+                { label: 'Angsuran diterima', value: formatCurrency(stats.total_installments_received ?? 0), note: 'Sejak awal' },
+                { label: 'Infaq terkumpul', value: formatCurrency(stats.total_infaq ?? 0), note: 'Termasuk dalam kas' },
+                { label: 'Anggota aktif', value: stats.active_members ?? 0, note: `Dari ${stats.total_members ?? 0} terdaftar` },
+              ]}
+            />
+            <CashFlowChart data={data.monthly_data} />
           </div>
-          <button
-            onClick={() => setTxDialogOpen(true)}
-            className="btn btn-primary"
-          >
-            <Plus size={15} />
-            Tambah Transaksi
-          </button>
-        </div>
 
-        {isLoading ? (
-          <div style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)' }}>
-            Memuat data dashboard...
-          </div>
-        ) : isError ? (
-          <div className="card" style={{ padding: 30, textAlign: 'center' }}>
-            <div style={{ color: 'var(--color-danger)', fontWeight: 600, marginBottom: 8 }}>
-              Gagal memuat data dashboard
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 16 }}>
-              {(error as Error)?.message || 'Pastikan Laravel backend berjalan'}
-            </div>
-            <button onClick={() => refetch()} className="btn btn-secondary btn-sm" style={{ margin: '0 auto' }}>
-              <RefreshCw size={14} /> Coba Lagi
-            </button>
-          </div>
-        ) : (
-          <>
-            {/* KPI Cards */}
-            <div style={{ marginBottom: 20 }}>
-              <KPICards stats={data?.stats} />
-            </div>
+          <MonthlyActivity data={data.monthly_data} />
 
-            {/* Charts Row */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, marginBottom: 20 }}>
-              <CashFlowChart data={data?.monthly_data} />
-              <SavingsLoansChart data={data?.monthly_data} />
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Transaksi terbaru</h2>
+              {data.recent_transactions.length > 0 && <Link href="/transactions" className="text-link">Lihat semua</Link>}
             </div>
-
-            {/* Recent Transactions */}
-            <RecentTransactions transactions={data?.recent_transactions} />
-          </>
-        )}
-      </div>
-
-      <AddTransactionDialog
-        open={txDialogOpen}
-        onClose={() => setTxDialogOpen(false)}
-      />
+            {data.recent_transactions.length === 0
+              ? <EmptyState title="Belum ada transaksi">Pilih “Catat transaksi” di bagian atas untuk memasukkan yang pertama.</EmptyState>
+              : <TransactionTable transactions={data.recent_transactions} />}
+          </section>
+        </>
+      )}
     </AppShell>
   );
 }

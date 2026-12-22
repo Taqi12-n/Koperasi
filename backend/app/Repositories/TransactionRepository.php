@@ -2,11 +2,13 @@
 
 namespace App\Repositories;
 
+use App\Models\Member;
 use App\Models\Transaction;
+use App\Services\LedgerLock;
+use App\Services\TransactionRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class TransactionRepository
 {
@@ -20,8 +22,8 @@ class TransactionRepository
                 filled($filters['search'] ?? null),
                 fn (Builder $q) => $q->where(function (Builder $q) use ($filters) {
                     $term = '%' . $filters['search'] . '%';
-                    $q->where('description', 'LIKE', $term)
-                      ->orWhereHas('member', fn ($mq) => $mq->where('name', 'LIKE', $term));
+                    $q->whereLike('description', $term)
+                      ->orWhereHas('member', fn ($mq) => $mq->whereLike('name', $term));
                 })
             )
             ->when(
@@ -56,8 +58,11 @@ class TransactionRepository
 
     public function create(array $data): Transaction
     {
-        return DB::transaction(function () use ($data): Transaction {
-            $transaction = $this->model->create($data);
+        return LedgerLock::run(function () use ($data): Transaction {
+            $member = isset($data['member_id']) ? Member::findOrFail($data['member_id']) : null;
+            app(TransactionRules::class)->assertCanCreate($data['transaction_type'], (int) $data['amount'], $member);
+
+            $transaction = $this->model->create([...$data, 'recorded_by' => auth()->user()?->username]);
 
             // Log the activity
             app(ActivityLogRepository::class)->log(
@@ -68,13 +73,15 @@ class TransactionRepository
                 description: $data['description'] ?? null,
             );
 
-            return $transaction->load('member:id,name');
+            return $transaction->load('member:id,name,member_number');
         });
     }
 
     public function delete(Transaction $transaction): void
     {
-        DB::transaction(function () use ($transaction): void {
+        LedgerLock::run(function () use ($transaction): void {
+            app(TransactionRules::class)->assertCanDelete($transaction);
+
             $transaction->delete();
 
             app(ActivityLogRepository::class)->log(
