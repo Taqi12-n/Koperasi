@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import AppShell from '@/components/layout/AppShell';
 import AddTransactionDialog from '@/components/transactions/AddTransactionDialog';
 import { fetchMemberDetail, updateMember } from '@/lib/api/members';
+import { isDebit } from '@/lib/transactionForm';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { TRANSACTION_TYPE_LABELS, TRANSACTION_CATEGORIES, TransactionType } from '@/lib/types';
 import { toast } from '@/components/ui/ToastProvider';
@@ -31,12 +32,9 @@ function txColor(type: TransactionType): { bg: string; text: string; icon: strin
     return { bg: '#FEF3C7', text: '#D97706', icon: '#F59E0B' };
   if (type === 'loan_installment')
     return { bg: '#DBEAFE', text: '#1D4ED8', icon: '#3B82F6' };
+  if (type === 'savings_withdrawal')
+    return { bg: '#FEE2E2', text: '#DC2626', icon: '#EF4444' };
   return { bg: '#F3F4F6', text: '#6B7280', icon: '#9CA3AF' };
-}
-
-function txSign(type: TransactionType): string {
-  if (type === 'loan_disbursement') return '-';
-  return '+';
 }
 
 export default function MemberDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -135,7 +133,7 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
               <div>
                 <div style={{ fontWeight: 700, fontSize: 18, letterSpacing: '-0.02em' }}>{member.name}</div>
                 <div style={{ fontFamily: 'monospace', fontSize: 12.5, color: 'var(--color-text-muted)', marginBottom: 10 }}>
-                  {member.member_number || (member as any).memberNumber}
+                  {member.member_number || member.memberNumber}
                 </div>
                 <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                   {member.phone && (
@@ -149,7 +147,7 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
                     </span>
                   )}
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, color: 'var(--color-text-secondary)' }}>
-                    <Calendar size={12} /> Bergabung {formatDate(member.join_date || (member as any).joinDate)}
+                    <Calendar size={12} /> Bergabung {formatDate(member.join_date || member.joinDate)}
                   </span>
                 </div>
               </div>
@@ -231,7 +229,7 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
               <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Simpanan</span>
             </div>
             <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-secondary)' }}>
-              {formatCurrency(member.total_savings ?? (member as any).totalSavings ?? 0)}
+              {formatCurrency(member.total_savings ?? 0)}
             </div>
           </div>
           <div className="stat-card">
@@ -240,7 +238,7 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
               <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Pinjaman</span>
             </div>
             <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-warning)' }}>
-              {formatCurrency(member.total_loans ?? (member as any).totalLoans ?? 0)}
+              {formatCurrency(member.total_loans ?? 0)}
             </div>
           </div>
           <div className="stat-card">
@@ -249,7 +247,7 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
               <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Angsuran</span>
             </div>
             <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-primary)' }}>
-              {formatCurrency(member.total_installments ?? (member as any).totalInstallments ?? 0)}
+              {formatCurrency(member.total_installments ?? 0)}
             </div>
           </div>
           <div className="stat-card">
@@ -277,10 +275,10 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
             </div>
           ) : (
             <div style={{ padding: '8px 20px' }}>
-              {memberTxs.map((tx: any) => {
+              {memberTxs.map((tx) => {
                 const type = tx.transaction_type || tx.type;
                 const colors = txColor(type as TransactionType);
-                const sign = txSign(type as TransactionType);
+                const sign = isDebit(type as TransactionType) ? '-' : '+';
                 return (
                   <div key={tx.id} className="timeline-entry">
                     <div

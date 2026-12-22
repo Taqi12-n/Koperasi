@@ -11,7 +11,15 @@ export interface LedgerResponse {
   };
 }
 
-export async function fetchLedger(params?: { search?: string; member_id?: string }): Promise<LedgerResponse> {
+export interface LedgerFilters {
+  search?: string;
+  member_id?: string;
+  type?: string;
+  date_from?: string;
+  date_to?: string;
+}
+
+export async function fetchLedger(params?: LedgerFilters): Promise<LedgerResponse> {
   const { data } = await apiClient.get<LedgerResponse>('/ledger', { params });
   return data;
 }

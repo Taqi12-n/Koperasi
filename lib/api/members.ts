@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { Member, MemberSummary, Transaction } from '../types';
+import { Member, MemberStatus, Transaction } from '../types';
 
 export interface MembersResponse {
   data: (Member & {
@@ -23,8 +23,21 @@ export interface MemberDetailResponse extends Member {
   transactions?: Transaction[];
 }
 
-export async function fetchMembers(params?: { search?: string; status?: string }): Promise<MembersResponse['data']> {
+export async function fetchMembers(params?: { search?: string; status?: string; page?: number }): Promise<MembersResponse> {
   const { data } = await apiClient.get<MembersResponse>('/members', { params });
+  return data;
+}
+
+export interface MemberOption {
+  id: number;
+  member_number: string;
+  name: string;
+  status: MemberStatus;
+}
+
+/** Seluruh anggota tanpa paginasi, untuk pilihan di form dan filter. */
+export async function fetchMemberOptions(): Promise<MemberOption[]> {
+  const { data } = await apiClient.get<{ data: MemberOption[] }>('/members/options');
   return data.data;
 }
 

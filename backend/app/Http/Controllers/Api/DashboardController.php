@@ -19,7 +19,7 @@ class DashboardController extends Controller
 
     public function index(): JsonResponse
     {
-        $totalMembers  = $this->memberRepo->all()->count();
+        $totalMembers  = Member::count();
         $activeMembers = $this->memberRepo->countActive();
 
         $stats   = $this->dashboardRepo->getStats($totalMembers, $activeMembers);
@@ -46,6 +46,7 @@ class DashboardController extends Controller
                 'stats'        => $stats,
                 'monthly_data' => $monthly,
                 'recent_transactions' => $recent,
+                'upcoming_installments' => $this->dashboardRepo->getUpcomingInstallments(),
             ],
         ]);
     }

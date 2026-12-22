@@ -5,7 +5,7 @@ import { X, User, Phone, MapPin, Calendar } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createMember } from '@/lib/api/members';
 import { MemberStatus } from '@/lib/types';
-import { todayISO } from '@/lib/utils';
+import { todayISO } from '@/lib/date';
 import { toast } from '@/components/ui/ToastProvider';
 
 interface AddMemberDialogProps {

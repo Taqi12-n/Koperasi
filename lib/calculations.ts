@@ -7,7 +7,7 @@ import {
   MonthlyData,
   TRANSACTION_CATEGORIES,
 } from './types';
-import { format, parseISO, startOfMonth, isSameMonth } from 'date-fns';
+import { format, parseISO, isSameMonth } from 'date-fns';
 import { id } from 'date-fns/locale';
 
 // ─────────────────────────────────────────────

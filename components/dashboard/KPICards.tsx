@@ -53,6 +53,7 @@ export default function KPICards({ stats }: { stats?: DashboardStats }) {
 
   return (
     <div
+      className="stat-grid"
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, 1fr)',
@@ -99,7 +100,7 @@ export default function KPICards({ stats }: { stats?: DashboardStats }) {
         label="Kas Koperasi"
         value={stats.cooperativeCash ?? stats.cooperative_cash ?? 0}
         isCurrency
-        sub="Saldo kas saat ini"
+        sub={`Termasuk infaq ${formatCurrency(stats.total_infaq ?? 0)}`}
         icon={<Wallet size={16} />}
         color="var(--color-secondary)"
       />

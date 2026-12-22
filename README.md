@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Koperasi Al-Islam — Admin Panel
 
-## Getting Started
+Frontend Next.js (folder utama) dan REST API Laravel (`backend/`).
 
-First, run the development server:
+## Menjalankan di komputer sendiri
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local
+
+cd backend
+composer install
+cp .env.example .env          # sesuaikan DB_*, APP_ENV=local, CORS_ALLOWED_ORIGINS=http://localhost:3000
+php artisan key:generate
+php artisan migrate --seed
+php artisan admin:create admin   # password diminta lewat prompt
+cd ..
+
+npm run dev                   # frontend di :3000, API di :8000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Menjalankan `admin:create` untuk username yang sudah ada akan mengganti password-nya dan
+mengeluarkan semua sesi lama.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Cara online: lihat [DEPLOY.md](DEPLOY.md).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pengujian
 
-## Learn More
+```bash
+npm test            # logika frontend
+npm run test:api    # backend
+npm run lint
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Konfigurasi penting saat online
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variabel | Lokasi | Keterangan |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | frontend | Alamat API. Semua `NEXT_PUBLIC_*` terlihat publik; jangan isi dengan rahasia. |
+| `CORS_ALLOWED_ORIGINS` | backend | Alamat frontend yang diizinkan, pisahkan dengan koma. |
+| `APP_DEBUG` | backend | Wajib `false`. |
+| `AUTH_TOKEN_MINUTES` | backend | Masa berlaku login (bawaan 720 menit). |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Aturan transaksi
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Pinjaman, penarikan simpanan, dan kas keluar tidak boleh melebihi saldo kas.
+- Angsuran tidak boleh melebihi sisa pinjaman anggota tersebut.
+- Anggota aktif hanya dapat menarik simpanan sukarela; anggota nonaktif dapat menarik seluruhnya.
+- Anggota nonaktif hanya dapat membayar angsuran dan menarik simpanan.
+- Tanggal transaksi tidak boleh di masa depan (WIB).
+- Anggota yang masih memiliki pinjaman atau simpanan tidak dapat dihapus.
+- Transaksi yang menjadi dasar transaksi lain tidak dapat dihapus lebih dulu.

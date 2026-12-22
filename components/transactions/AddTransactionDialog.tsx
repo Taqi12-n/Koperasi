@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { X, Calendar, User, Tag, DollarSign, FileText } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchMembers } from '@/lib/api/members';
+import { fetchMemberOptions, MemberOption } from '@/lib/api/members';
 import { createTransaction } from '@/lib/api/transactions';
-import { TransactionType, TRANSACTION_TYPE_LABELS } from '@/lib/types';
-import { formatAmountInput, parseAmount, todayISO } from '@/lib/utils';
+import { todayISO } from '@/lib/date';
+import { needsMember, selectableMembers } from '@/lib/transactionForm';
+import { TransactionType, TRANSACTION_TYPE_GROUPS, TRANSACTION_TYPE_LABELS } from '@/lib/types';
+import { formatAmountInput, parseAmount } from '@/lib/utils';
 import { toast } from '@/components/ui/ToastProvider';
 
 interface AddTransactionDialogProps {
@@ -15,18 +17,7 @@ interface AddTransactionDialogProps {
   defaultMemberId?: string;
 }
 
-const TX_TYPES: { value: TransactionType; label: string; group: string }[] = [
-  { value: 'mandatory_savings',  label: 'Simpanan Wajib',     group: 'Simpanan' },
-  { value: 'principal_savings',  label: 'Simpanan Pokok',     group: 'Simpanan' },
-  { value: 'voluntary_savings',  label: 'Simpanan Sukarela',  group: 'Simpanan' },
-  { value: 'loan_disbursement',  label: 'Pencairan Pinjaman', group: 'Pinjaman' },
-  { value: 'loan_installment',   label: 'Angsuran Pinjaman',  group: 'Pinjaman' },
-  { value: 'infaq',              label: 'Infaq',              group: 'Infaq'    },
-];
-
-/** Types that don't require selecting a member */
-const NO_MEMBER_TYPES: TransactionType[] = ['infaq'];
-const EMPTY_MEMBERS: Awaited<ReturnType<typeof fetchMembers>> = [];
+const EMPTY_MEMBERS: MemberOption[] = [];
 
 function initialForm(defaultMemberId?: string) {
   return {
@@ -42,11 +33,10 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
   const queryClient = useQueryClient();
 
   const { data: members = EMPTY_MEMBERS } = useQuery({
-    queryKey: ['members'],
-    queryFn: () => fetchMembers(),
+    queryKey: ['members', 'options'],
+    queryFn: fetchMemberOptions,
+    enabled: open,
   });
-
-  const activeMembers = useMemo(() => members.filter((m) => m.status === 'active'), [members]);
 
   const [form, setForm] = useState(() => initialForm(defaultMemberId));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -76,12 +66,15 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
 
   if (!open) return null;
 
-  const isNoMemberType = NO_MEMBER_TYPES.includes(form.type);
+  const isNoMemberType = !needsMember(form.type);
+  const memberChoices = selectableMembers(form.type, members);
+  // Pilihan sebelumnya bisa menjadi tidak sah setelah jenis transaksi diganti.
+  const memberId = memberChoices.some((m) => String(m.id) === String(form.memberId)) ? form.memberId : '';
 
   const validate = () => {
     const errs: Record<string, string> = {};
     if (!form.date) errs.date = 'Tanggal wajib diisi';
-    if (!isNoMemberType && !form.memberId) errs.memberId = 'Pilih anggota';
+    if (!isNoMemberType && !memberId) errs.memberId = 'Pilih anggota';
     if (!form.type) errs.type = 'Pilih jenis transaksi';
     if (!form.amount || parseAmount(form.amount) <= 0) errs.amount = 'Jumlah harus lebih dari 0';
     return errs;
@@ -94,7 +87,7 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
 
     mutation.mutate({
       date: form.date,
-      member_id: isNoMemberType ? null : form.memberId,
+      member_id: isNoMemberType ? null : memberId,
       transaction_type: form.type,
       amount: parseAmount(form.amount),
       description: form.description.trim(),
@@ -152,12 +145,12 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
               <select
                 className={`input select ${errors.type ? 'input-error' : ''}`}
                 value={form.type}
-                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as TransactionType, memberId: NO_MEMBER_TYPES.includes(e.target.value as TransactionType) ? '' : f.memberId }))}
+                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as TransactionType }))}
               >
-                {['Simpanan', 'Pinjaman', 'Infaq'].map((group) => (
-                  <optgroup key={group} label={group}>
-                    {TX_TYPES.filter((t) => t.group === group).map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
+                {TRANSACTION_TYPE_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.types.map((type) => (
+                      <option key={type} value={type}>{TRANSACTION_TYPE_LABELS[type]}</option>
                     ))}
                   </optgroup>
                 ))}
@@ -166,7 +159,7 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
             </div>
           </div>
 
-          {/* Member (hidden for infaq) */}
+          {/* Member (tidak ditampilkan untuk infaq dan kas) */}
           {!isNoMemberType && (
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 500, marginBottom: 6, color: 'var(--color-text)' }}>
@@ -175,13 +168,13 @@ export default function AddTransactionDialog({ open, onClose, defaultMemberId }:
               </label>
               <select
                 className={`input select ${errors.memberId ? 'input-error' : ''}`}
-                value={form.memberId}
+                value={memberId}
                 onChange={(e) => setForm((f) => ({ ...f, memberId: e.target.value }))}
               >
                 <option value="">— Pilih anggota —</option>
-                {activeMembers.map((m) => (
+                {memberChoices.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.memberNumber || m.member_number} — {m.name}
+                    {m.member_number} — {m.name}{m.status === 'inactive' ? ' (tidak aktif)' : ''}
                   </option>
                 ))}
               </select>

@@ -1,41 +1,28 @@
 'use client';
 
-import { useState, useEffect, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, FormEvent } from 'react';
 import { Building2, Eye, EyeOff, LogIn, Lock, User } from 'lucide-react';
+import { login } from '@/lib/api/auth';
+import { setToken } from '@/lib/session';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Redirect jika sudah login
-  useEffect(() => {
-    if (sessionStorage.getItem('ksp_auth') === 'true') {
-      router.replace('/');
-    }
-  }, [router]);
-
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    setTimeout(() => {
-      const validUser = process.env.NEXT_PUBLIC_ADMIN_USER || 'admin';
-      const validPass = process.env.NEXT_PUBLIC_ADMIN_PASS || 'koperasi2024';
-
-      if (username.trim() === validUser && password === validPass) {
-        sessionStorage.setItem('ksp_auth', 'true');
-        router.replace('/');
-      } else {
-        setError('Username atau password salah. Silakan coba lagi.');
-        setLoading(false);
-      }
-    }, 600);
+    try {
+      setToken(await login(username.trim(), password)); // AuthProvider mengarahkan ke dashboard
+    } catch (err) {
+      setError((err as Error).message);
+      setLoading(false);
+    }
   };
 
   return (

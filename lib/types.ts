@@ -1,21 +1,17 @@
 export type MemberStatus = 'active' | 'inactive';
 
-/**
- * Active transaction types available in UI.
- * Legacy types (savings_deposit, cash_in, cash_out) are kept for backward-compat
- * with historical data but hidden from forms/filters.
- */
+/** Harus sama dengan Transaction::ALL_TYPES di backend. */
 export type TransactionType =
   | 'mandatory_savings'    // Simpanan Wajib
   | 'principal_savings'    // Simpanan Pokok
   | 'voluntary_savings'    // Simpanan Sukarela
+  | 'savings_withdrawal'   // Penarikan Simpanan
   | 'loan_disbursement'    // Pencairan Pinjaman
   | 'loan_installment'     // Angsuran Pinjaman
   | 'infaq'                // Infaq
-  // Legacy — only for reading old data, not shown in forms
-  | 'savings_deposit'
-  | 'cash_in'
-  | 'cash_out';
+  | 'cash_in'              // Kas Masuk (mis. modal awal)
+  | 'cash_out'             // Kas Keluar (mis. biaya operasional)
+  | 'savings_deposit';     // Data lama, tidak ditampilkan di form
 
 export interface Member {
   id: string;
@@ -85,6 +81,16 @@ export interface DashboardStats {
   remaining_loan_balance?: number;
   cooperativeCash?: number;
   cooperative_cash?: number;
+  total_infaq?: number;
+}
+
+export interface UpcomingInstallment {
+  member_id: number;
+  member_number: string;
+  member_name: string;
+  remaining_loan: number;
+  due_date: string;
+  overdue: boolean;
 }
 
 export interface LedgerEntry {
@@ -107,6 +113,8 @@ export interface MonthlyData {
   savings: number;
   loans: number;
   installments: number;
+  withdrawals?: number;
+  infaq?: number;
   cashIn?: number;
   cash_in?: number;
   cashOut?: number;
@@ -117,30 +125,27 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   mandatory_savings: 'Simpanan Wajib',
   principal_savings: 'Simpanan Pokok',
   voluntary_savings: 'Simpanan Sukarela',
+  savings_withdrawal: 'Penarikan Simpanan',
   loan_disbursement: 'Pencairan Pinjaman',
   loan_installment: 'Angsuran Pinjaman',
   infaq: 'Infaq',
-  // Legacy labels (for displaying historical data)
-  savings_deposit: 'Setoran Simpanan',
   cash_in: 'Kas Masuk',
   cash_out: 'Kas Keluar',
+  savings_deposit: 'Setoran Simpanan',
 };
 
-/** Transaction types shown in the Add Transaction form */
-export const ACTIVE_TRANSACTION_TYPES: TransactionType[] = [
-  'mandatory_savings',
-  'principal_savings',
-  'voluntary_savings',
-  'loan_disbursement',
-  'loan_installment',
-  'infaq',
+/** Jenis transaksi yang bisa dipilih di form dan filter, dikelompokkan untuk tampilan. */
+export const TRANSACTION_TYPE_GROUPS: { label: string; types: TransactionType[] }[] = [
+  { label: 'Simpanan', types: ['mandatory_savings', 'principal_savings', 'voluntary_savings', 'savings_withdrawal'] },
+  { label: 'Pinjaman', types: ['loan_disbursement', 'loan_installment'] },
+  { label: 'Infaq', types: ['infaq'] },
+  { label: 'Kas', types: ['cash_in', 'cash_out'] },
 ];
 
 export const TRANSACTION_CATEGORIES = {
-  savings: ['mandatory_savings', 'principal_savings', 'voluntary_savings'] as TransactionType[],
+  savings: ['mandatory_savings', 'principal_savings', 'voluntary_savings', 'savings_deposit'] as TransactionType[],
   loans: ['loan_disbursement'] as TransactionType[],
   installments: ['loan_installment'] as TransactionType[],
   infaq: ['infaq'] as TransactionType[],
-  // Legacy
-  legacy: ['savings_deposit', 'cash_in', 'cash_out'] as TransactionType[],
+  cash: ['cash_in', 'cash_out'] as TransactionType[],
 };

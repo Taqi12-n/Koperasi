@@ -6,7 +6,7 @@ import AppShell from '@/components/layout/AppShell';
 import AddTransactionDialog from '@/components/transactions/AddTransactionDialog';
 import { fetchTransactions, deleteTransaction } from '@/lib/api/transactions';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { TRANSACTION_TYPE_LABELS, TRANSACTION_CATEGORIES, TransactionType } from '@/lib/types';
+import { TRANSACTION_TYPE_GROUPS, TRANSACTION_TYPE_LABELS, TRANSACTION_CATEGORIES, TransactionType } from '@/lib/types';
 import { Plus, Search, Trash2, ArrowLeftRight, RefreshCw } from 'lucide-react';
 import { toast } from '@/components/ui/ToastProvider';
 
@@ -15,8 +15,7 @@ function txColor(type: TransactionType): string {
   if (type === 'loan_disbursement')                        return 'var(--color-warning)';
   if (type === 'loan_installment')                         return 'var(--color-primary)';
   if (type === 'infaq')                                    return 'var(--color-infaq)';
-  // Legacy types
-  if (type === 'cash_in')                                  return 'var(--color-secondary)';
+   if (type === 'cash_in')                                  return 'var(--color-secondary)';
   return 'var(--color-danger)';
 }
 
@@ -42,7 +41,9 @@ export default function TransactionsPage() {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['members'] });
+      queryClient.invalidateQueries({ queryKey: ['memberDetail'] });
       queryClient.invalidateQueries({ queryKey: ['ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
       toast('Transaksi berhasil dihapus', 'success');
       setConfirmDelete(null);
     },
@@ -79,18 +80,13 @@ export default function TransactionsPage() {
             onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}
           >
             <option value="all">Semua Jenis</option>
-            <optgroup label="Simpanan">
-              <option value="mandatory_savings">Simpanan Wajib</option>
-              <option value="principal_savings">Simpanan Pokok</option>
-              <option value="voluntary_savings">Simpanan Sukarela</option>
-            </optgroup>
-            <optgroup label="Pinjaman">
-              <option value="loan_disbursement">Pencairan Pinjaman</option>
-              <option value="loan_installment">Angsuran Pinjaman</option>
-            </optgroup>
-            <optgroup label="Infaq">
-              <option value="infaq">Infaq</option>
-            </optgroup>
+            {TRANSACTION_TYPE_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.types.map((type) => (
+                  <option key={type} value={type}>{TRANSACTION_TYPE_LABELS[type]}</option>
+                ))}
+              </optgroup>
+            ))}
           </select>
         </div>
 
@@ -133,7 +129,7 @@ export default function TransactionsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.map((tx: any) => {
+                  {transactions.map((tx) => {
                     const type = tx.transaction_type || tx.type;
                     const memberName = tx.member_name || tx.memberName;
                     const color = txColor(type as TransactionType);
@@ -172,7 +168,7 @@ export default function TransactionsPage() {
 
               {/* Mobile card list */}
               <div className="mobile-card-list" style={{ padding: '12px 16px' }}>
-                {transactions.map((tx: any) => {
+                {transactions.map((tx) => {
                   const type = tx.transaction_type || tx.type;
                   const memberName = tx.member_name || tx.memberName;
                   const color = txColor(type as TransactionType);

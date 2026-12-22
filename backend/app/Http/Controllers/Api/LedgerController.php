@@ -11,6 +11,12 @@ class LedgerController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'search'    => 'nullable|string|max:100',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to'   => 'nullable|date_format:Y-m-d',
+        ]);
+
         $query = Transaction::with('member:id,name,member_number')
             ->orderBy('date')
             ->orderBy('id');
@@ -26,26 +32,23 @@ class LedgerController extends Controller
         if ($request->filled('search')) {
             $term = '%' . $request->search . '%';
             $query->where(function ($q) use ($term) {
-                $q->where('description', 'LIKE', $term)
-                  ->orWhereHas('member', fn ($mq) => $mq->where('name', 'LIKE', $term));
+                $q->whereLike('description', $term)
+                  ->orWhereHas('member', fn ($mq) => $mq->whereLike('name', $term));
             });
         }
 
-        $transactions = $query->get();
+        if ($request->filled('type') && $request->type !== 'all') {
+            $query->where('transaction_type', $request->type);
+        }
 
-        // Compute running balance
-        $balance = 0;
-        $entries = $transactions->map(function (Transaction $tx) use (&$balance) {
-            $credit = 0;
-            $debit  = 0;
+        $query->when($request->date_from, fn ($q, $date) => $q->where('date', '>=', $date))
+            ->when($request->date_to, fn ($q, $date) => $q->where('date', '<=', $date));
 
-            if ($tx->isCreditType()) {
-                $credit = $tx->amount;
-            } else {
-                $debit = $tx->amount;
-            }
+        [$balances, $finalBalance] = $this->cashBalances($request->date_to);
 
-            $balance += ($credit - $debit);
+        $entries = $query->get()->map(function (Transaction $tx) use ($balances) {
+            $credit = $tx->isCreditType() ? $tx->amount : 0;
+            $debit  = $tx->isDebitType() ? $tx->amount : 0;
 
             return [
                 'id'               => $tx->id,
@@ -55,7 +58,7 @@ class LedgerController extends Controller
                 'transaction_type' => $tx->transaction_type,
                 'debit'            => $debit,
                 'credit'           => $credit,
-                'balance'          => $balance,
+                'balance'          => $balances[$tx->id],
                 'transaction_id'   => $tx->id,
             ];
         });
@@ -68,10 +71,33 @@ class LedgerController extends Controller
             'meta' => [
                 'total_credit' => $totalCredit,
                 'total_debit'  => $totalDebit,
-                'final_balance' => $balance,
+                'final_balance' => $finalBalance,
                 'total_entries' => $entries->count(),
             ],
         ]);
+    }
+
+    /**
+     * Saldo kas koperasi setelah setiap transaksi, dihitung dari seluruh
+     * transaksi agar tetap benar walaupun tampilan sedang difilter.
+     *
+     * @return array{0: array<int, int>, 1: int}
+     */
+    private function cashBalances(?string $until): array
+    {
+        $balance  = 0;
+        $balances = [];
+
+        $rows = Transaction::orderBy('date')->orderBy('id')
+            ->when($until, fn ($q, $date) => $q->where('date', '<=', $date))
+            ->get(['id', 'transaction_type', 'amount']);
+
+        foreach ($rows as $tx) {
+            $balance += $tx->isCreditType() ? $tx->amount : -$tx->amount;
+            $balances[$tx->id] = $balance;
+        }
+
+        return [$balances, $balance];
     }
 
     private function typeLabel(string $type): string
@@ -83,6 +109,8 @@ class LedgerController extends Controller
             'voluntary_savings' => 'Simpanan Sukarela',
             'loan_disbursement' => 'Pencairan Pinjaman',
             'loan_installment'  => 'Angsuran Pinjaman',
+            'savings_withdrawal' => 'Penarikan Simpanan',
+            'infaq'             => 'Infaq',
             'cash_in'           => 'Kas Masuk',
             'cash_out'          => 'Kas Keluar',
             default             => $type,

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { isDebit } from '@/lib/transactionForm';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { TRANSACTION_TYPE_LABELS, TRANSACTION_CATEGORIES, TransactionType, Transaction } from '@/lib/types';
 
@@ -11,13 +12,9 @@ function txColor(type: TransactionType): string {
   if (TRANSACTION_CATEGORIES.savings.includes(type)) return 'var(--color-secondary)';
   if (type === 'loan_disbursement') return 'var(--color-warning)';
   if (type === 'loan_installment') return 'var(--color-primary)';
+  if (type === 'infaq') return 'var(--color-infaq)';
   if (type === 'cash_in') return 'var(--color-secondary)';
   return 'var(--color-danger)';
-}
-
-function txSign(type: TransactionType): string {
-  if (type === 'cash_out' || type === 'loan_disbursement') return '-';
-  return '+';
 }
 
 export default function RecentTransactions({ transactions = EMPTY_TRANSACTIONS }: { transactions?: Transaction[] }) {
@@ -51,6 +48,7 @@ export default function RecentTransactions({ transactions = EMPTY_TRANSACTIONS }
           Lihat semua <ArrowRight size={13} />
         </Link>
       </div>
+      <div style={{ overflowX: 'auto' }}>
       <table className="data-table">
         <thead>
           <tr>
@@ -66,7 +64,7 @@ export default function RecentTransactions({ transactions = EMPTY_TRANSACTIONS }
             const type = tx.transaction_type || tx.type;
             const memberName = tx.member_name || tx.memberName;
             const color = txColor(type);
-            const sign = txSign(type);
+            const sign = isDebit(type) ? '-' : '+';
             return (
               <tr key={tx.id}>
                 <td style={{ color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
@@ -102,6 +100,7 @@ export default function RecentTransactions({ transactions = EMPTY_TRANSACTIONS }
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

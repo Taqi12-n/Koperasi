@@ -6,6 +6,7 @@ import AppShell from '@/components/layout/AppShell';
 import KPICards from '@/components/dashboard/KPICards';
 import { CashFlowChart, SavingsLoansChart } from '@/components/dashboard/Charts';
 import RecentTransactions from '@/components/dashboard/RecentTransactions';
+import UpcomingInstallments from '@/components/dashboard/UpcomingInstallments';
 import AddTransactionDialog from '@/components/transactions/AddTransactionDialog';
 import { fetchDashboardData } from '@/lib/api/dashboard';
 import { Plus, Calendar, RefreshCw } from 'lucide-react';
@@ -73,6 +74,8 @@ export default function DashboardPage() {
               <CashFlowChart data={data?.monthly_data} />
               <SavingsLoansChart data={data?.monthly_data} />
             </div>
+
+            <UpcomingInstallments items={data?.upcoming_installments} />
 
             {/* Recent Transactions */}
             <RecentTransactions transactions={data?.recent_transactions} />

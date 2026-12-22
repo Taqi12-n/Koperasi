@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { format, parseISO, isValid } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { CsvValue, toCsv } from './csv';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -68,10 +69,6 @@ export function generateMemberNumber(existingCount: number): string {
   return `KOP-${num}`;
 }
 
-export function todayISO(): string {
-  return new Date().toISOString().split('T')[0];
-}
-
 export function nowISO(): string {
   return new Date().toISOString();
 }
@@ -120,4 +117,13 @@ export function printWithFileName(baseName: string) {
   window.addEventListener('afterprint', restoreTitle);
   window.print();
   window.setTimeout(restoreTitle, 1000);
+}
+
+export function downloadCsv(baseName: string, headers: string[], rows: CsvValue[][]) {
+  const url = URL.createObjectURL(new Blob([toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${baseName.replace(/\s+/g, '-')}_${formatFilenameTimestamp()}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }

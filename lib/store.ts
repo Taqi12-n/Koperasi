@@ -31,7 +31,7 @@ interface KoperasiStore {
 
 export const useKoperasiStore = create<KoperasiStore>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       members: SAMPLE_MEMBERS,
       transactions: SAMPLE_TRANSACTIONS,
       settings: DEFAULT_SETTINGS,

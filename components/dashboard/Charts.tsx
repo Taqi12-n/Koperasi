@@ -52,8 +52,8 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
 export function CashFlowChart({ data = EMPTY_MONTHLY_DATA }: { data?: MonthlyData[] }) {
   const chartData = useMemo(() => data.map((d) => ({
     month: d.month,
-    'Kas Masuk': (d.savings || 0) + (d.installments || 0) + (d.cashIn || d.cash_in || 0),
-    'Kas Keluar': (d.loans || 0) + (d.cashOut || d.cash_out || 0),
+    'Kas Masuk': (d.savings || 0) + (d.installments || 0) + (d.infaq || 0) + (d.cashIn || d.cash_in || 0),
+    'Kas Keluar': (d.loans || 0) + (d.withdrawals || 0) + (d.cashOut || d.cash_out || 0),
   })), [data]);
 
   return (

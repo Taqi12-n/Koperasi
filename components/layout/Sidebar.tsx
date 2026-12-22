@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
+  Settings,
   Users,
   ArrowLeftRight,
   BookOpen,
@@ -13,18 +14,18 @@ import {
   ChevronRight,
   Building2,
   LogOut,
-  Menu,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSettings } from '@/lib/api/settings';
 import { useAuth } from '@/components/providers/AuthProvider';
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Dashboard', icon: Menu },
+  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/members', label: 'Anggota', icon: Users },
   { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
   { href: '/ledger', label: 'Buku Kas', icon: BookOpen },
   { href: '/reports', label: 'Laporan', icon: BarChart3 },
+  { href: '/settings', label: 'Pengaturan', icon: Settings },
 ];
 
 export default function Sidebar({ onClose, isOpen }: { onClose?: () => void; isOpen?: boolean }) {

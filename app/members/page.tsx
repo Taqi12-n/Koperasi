@@ -2,12 +2,10 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useReactTable,
   getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
   flexRender,
   createColumnHelper,
 } from '@tanstack/react-table';
@@ -26,7 +24,7 @@ type MemberRow = Member & {
   remainingLoan?: number;
 };
 
-const EMPTY_MEMBERS: Awaited<ReturnType<typeof fetchMembers>> = [];
+const EMPTY_MEMBERS: MemberRow[] = [];
 const columnHelper = createColumnHelper<MemberRow>();
 
 export default function MembersPage() {
@@ -34,12 +32,18 @@ export default function MembersPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [page, setPage] = useState(1);
   const [confirmDelete, setConfirmDelete] = useState<string | number | null>(null);
 
-  const { data: members = EMPTY_MEMBERS, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['members', search, statusFilter],
-    queryFn: () => fetchMembers({ search, status: statusFilter }),
+  const { data: res, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['members', search, statusFilter, page],
+    queryFn: () => fetchMembers({ search, status: statusFilter, page }),
+    placeholderData: keepPreviousData,
   });
+
+  const members = res?.data ?? EMPTY_MEMBERS;
+  const total = res?.meta?.total ?? members.length;
+  const lastPage = res?.meta?.last_page ?? 1;
 
   const deleteMut = useMutation({
     mutationFn: deleteMember,
@@ -51,6 +55,7 @@ export default function MembersPage() {
       queryClient.invalidateQueries({ queryKey: ['reports'] });
       toast('Anggota berhasil dihapus', 'success');
       setConfirmDelete(null);
+      if (members.length === 1 && page > 1) setPage(page - 1);
     },
     onError: (err: Error) => {
       toast(err.message || 'Gagal menghapus anggota', 'error');
@@ -189,13 +194,6 @@ export default function MembersPage() {
     data: members,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: {
-        pageSize: 15,
-      },
-    },
   });
 
   return (
@@ -205,7 +203,7 @@ export default function MembersPage() {
         <div className="page-header">
           <div>
             <h1 className="page-title">Anggota</h1>
-            <div className="page-subtitle">{members.length} anggota terdaftar</div>
+            <div className="page-subtitle">{total} anggota terdaftar</div>
           </div>
           <button onClick={() => setAddOpen(true)} className="btn btn-primary">
             <Plus size={15} />
@@ -220,6 +218,7 @@ export default function MembersPage() {
             gap: 10,
             marginBottom: 18,
             alignItems: 'center',
+            flexWrap: 'wrap',
           }}
         >
           <div style={{ position: 'relative', flex: 1, maxWidth: 320 }}>
@@ -238,14 +237,14 @@ export default function MembersPage() {
               style={{ paddingLeft: 32 }}
               placeholder="Cari nama, nomor anggota, telepon..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
           </div>
           <div style={{ display: 'flex', gap: 4 }}>
             {(['all', 'active', 'inactive'] as const).map((s) => (
               <button
                 key={s}
-                onClick={() => setStatusFilter(s)}
+                onClick={() => { setStatusFilter(s); setPage(1); }}
                 className="btn btn-sm"
                 style={{
                   background: statusFilter === s ? 'var(--color-primary)' : 'var(--color-card)',
@@ -335,7 +334,7 @@ export default function MembersPage() {
                             <div>
                               <div style={{ fontWeight: 600, fontSize: 13.5 }}>{m.name}</div>
                               <div style={{ fontSize: 11.5, color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
-                                {m.member_number || (m as any).memberNumber}
+                                {m.member_number || m.memberNumber}
                               </div>
                             </div>
                           </div>
@@ -351,7 +350,7 @@ export default function MembersPage() {
                         )}
                         <div className="mobile-card-row">
                           <span className="mobile-card-label">Bergabung</span>
-                          <span className="mobile-card-value">{formatDate(m.join_date || (m as any).joinDate)}</span>
+                          <span className="mobile-card-value">{formatDate(m.join_date || m.joinDate)}</span>
                         </div>
                       </div>
                     </Link>
@@ -363,21 +362,21 @@ export default function MembersPage() {
         </div>
 
         {/* Pagination controls */}
-        {table.getPageCount() > 1 && (
+        {lastPage > 1 && (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 14, justifyContent: 'center' }}>
             <button
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
+              onClick={() => setPage(page - 1)}
+              disabled={page === 1}
               className="btn btn-secondary btn-sm"
             >
               &lsaquo; Sebelumnya
             </button>
             <span style={{ fontSize: 12.5, color: 'var(--color-text-secondary)', padding: '0 8px' }}>
-              {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
+              {page} / {lastPage}
             </span>
             <button
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
+              onClick={() => setPage(page + 1)}
+              disabled={page >= lastPage}
               className="btn btn-secondary btn-sm"
             >
               Berikutnya &rsaquo;
@@ -386,7 +385,7 @@ export default function MembersPage() {
         )}
 
         <div style={{ marginTop: 12, fontSize: 12, color: 'var(--color-text-muted)' }}>
-          Menampilkan {table.getRowModel().rows.length} dari {members.length} anggota
+          Menampilkan {table.getRowModel().rows.length} dari {total} anggota
         </div>
       </div>
 
